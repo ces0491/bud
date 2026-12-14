@@ -12,6 +12,10 @@
 [ext_resource type="Script" path="res://scripts/level/decor/floating_motes.gd" id="10_motes"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="11_water"]
 [ext_resource type="Script" path="res://scripts/level/goal_flag.gd" id="12_goal"]
+[ext_resource type="Script" path="res://scripts/level/decor/hot_air_balloon.gd" id="13_balloon"]
+[ext_resource type="Script" path="res://scripts/level/decor/toy_block.gd" id="14_block"]
+[ext_resource type="Script" path="res://scripts/level/decor/sky_island.gd" id="15_island"]
+[ext_resource type="Script" path="res://scripts/level/decor/rainbow.gd" id="16_rainbow"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.3, 0.55, 1, 1)
@@ -328,6 +332,104 @@ script = ExtResource("7_cloud")
 transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 24, 3, -22)
 script = ExtResource("7_cloud")
 puffs = 4
+
+[node name="Sky" type="Node3D" parent="."]
+
+[node name="Rainbow" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -9, -125)
+script = ExtResource("16_rainbow")
+
+[node name="BalloonPink" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 10, -30)
+script = ExtResource("13_balloon")
+
+[node name="BalloonBlue" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 20, 14, -52)
+script = ExtResource("13_balloon")
+colors = Array[Color]([Color(0.4, 0.65, 1, 1), Color(1, 0.88, 0.35, 1)])
+radius = 2.5
+drift_speed = -0.06
+
+[node name="BalloonMint" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 17, -78)
+script = ExtResource("13_balloon")
+colors = Array[Color]([Color(0.5, 0.95, 0.78, 1), Color(0.72, 0.58, 1, 1), Color(1, 1, 1, 1)])
+radius = 2.8
+
+[node name="BalloonSunny" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 9, -14)
+script = ExtResource("13_balloon")
+colors = Array[Color]([Color(1, 0.6, 0.3, 1), Color(1, 0.92, 0.5, 1)])
+radius = 1.6
+drift_radius = 2.0
+
+[node name="BlockB" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 4, -13)
+script = ExtResource("14_block")
+letters = "B"
+block_color = Color(1, 0.5, 0.62, 1)
+
+[node name="BlockU" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.2, 5.2, -15.5)
+script = ExtResource("14_block")
+letters = "U"
+block_color = Color(1, 0.8, 0.3, 1)
+
+[node name="BlockD" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 4.4, -18)
+script = ExtResource("14_block")
+letters = "D"
+block_color = Color(0.45, 0.7, 1, 1)
+
+[node name="BlockA" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 3.5, -27)
+script = ExtResource("14_block")
+block_color = Color(0.5, 0.92, 0.6, 1)
+size = 1.5
+
+[node name="Block123" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 8, -47)
+script = ExtResource("14_block")
+letters = "123"
+block_color = Color(0.72, 0.58, 1, 1)
+size = 1.8
+
+[node name="BlockStar" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 12, -60)
+script = ExtResource("14_block")
+letters = "XYZ"
+block_color = Color(1, 0.62, 0.4, 1)
+size = 1.4
+
+[node name="IslandWest" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, -2, -35)
+script = ExtResource("15_island")
+radius = 4.0
+trees = 3
+seed_value = 3
+
+[node name="IslandEast" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 0, -62)
+script = ExtResource("15_island")
+radius = 5.0
+grass_color = Color(0.55, 0.95, 0.8, 1)
+side_color = Color(0.6, 0.72, 1, 1)
+trees = 3
+seed_value = 5
+
+[node name="IslandFar" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -26, 4, -84)
+script = ExtResource("15_island")
+radius = 3.5
+grass_color = Color(1, 0.68, 0.8, 1)
+side_color = Color(1, 0.88, 0.5, 1)
+seed_value = 8
+
+[node name="IslandBehind" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, -3, 6)
+script = ExtResource("15_island")
+trees = 1
+seed_value = 11
 
 [node name="BouncePad" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -43.5)
