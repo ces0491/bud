@@ -49,7 +49,9 @@ var _fade: Tween
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_player = AudioStreamPlayer.new()
+	_player.bus = "Music"
 	_player.volume_db = volume_db
 	add_child(_player)
 	_task_id = WorkerThreadPool.add_task(_generate_all, false, "Compose music")

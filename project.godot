@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Bud"
-run/main_scene="res://scenes/character_creator.tscn"
+run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 GameInput="*res://scripts/autoload/game_input.gd"
 PlayerProfile="*res://scripts/autoload/player_profile.gd"
+Settings="*res://scripts/autoload/settings.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 Music="*res://scripts/autoload/music.gd"
 

@@ -14,6 +14,7 @@ var _told_about_sniff := false
 
 
 const CREATOR_SCENE := "res://scenes/character_creator.tscn"
+const TITLE_SCENE := "res://scenes/title.tscn"
 
 
 func _ready() -> void:
@@ -24,6 +25,7 @@ func _ready() -> void:
 	(bud as Bud).accent_color = PlayerProfile.bud_color
 	bud.rebuild_visual()
 	hud.change_look_pressed.connect(_open_creator)
+	hud.title_pressed.connect(func() -> void: get_tree().change_scene_to_file(TITLE_SCENE))
 	hud.play_again_pressed.connect(get_tree().reload_current_scene)
 	for goal in get_tree().get_nodes_in_group("goal"):
 		goal.connect("reached", _on_goal_reached)
@@ -39,6 +41,19 @@ func _ready() -> void:
 		gear.connect("collected", _on_gear_collected)
 	hud.set_gears(gears, total_gears)
 
+	if not PlayerProfile.intro_seen:
+		hud.show_intro(_on_intro_done)
+	else:
+		_show_controls_hint()
+
+
+func _on_intro_done() -> void:
+	PlayerProfile.intro_seen = true
+	PlayerProfile.save_profile()
+	_show_controls_hint()
+
+
+func _show_controls_hint() -> void:
 	if DisplayServer.is_touchscreen_available():
 		hud.show_hint("Left side: move   •   JUMP: jump (twice to double-jump)   •   SWAP: play as Bud", 6.0)
 	else:
@@ -50,8 +65,6 @@ func _process(_delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("switch_character"):
 		_set_active(bud if active == boy else boy, true)
-	if Input.is_action_just_pressed("menu"):
-		_open_creator()
 
 
 func _open_creator() -> void:

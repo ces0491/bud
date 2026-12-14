@@ -11,6 +11,7 @@ const LOOK_PROPERTIES: Array[String] = [
 var player_name := ""
 var appearance := BoyAppearance.new()
 var bud_color := Color(1.0, 0.6, 0.2)
+var intro_seen := false
 
 
 func _ready() -> void:
@@ -30,6 +31,7 @@ func save_profile() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("bud", "color", bud_color)
+	cfg.set_value("player", "intro_seen", intro_seen)
 	for prop in LOOK_PROPERTIES:
 		cfg.set_value("appearance", prop, appearance.get(prop))
 	cfg.save(SAVE_PATH)
@@ -41,6 +43,7 @@ func load_profile() -> void:
 		return
 	player_name = str(cfg.get_value("player", "name", ""))
 	bud_color = cfg.get_value("bud", "color", bud_color)
+	intro_seen = bool(cfg.get_value("player", "intro_seen", false))
 	for prop in LOOK_PROPERTIES:
 		if cfg.has_section_key("appearance", prop):
 			appearance.set(prop, cfg.get_value("appearance", prop))

@@ -12,8 +12,10 @@ var _next := 0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in 10:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
 	_streams["jump"] = _sweep(320.0, 680.0, 0.13, 0.45)

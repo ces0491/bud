@@ -1,0 +1,141 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/title_screen.gd" id="1_title"]
+[ext_resource type="Script" path="res://scripts/level/toy_platform.gd" id="2_plat"]
+[ext_resource type="PackedScene" path="res://scenes/characters/boy.tscn" id="3_boy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bud.tscn" id="4_bud"]
+[ext_resource type="Script" path="res://scripts/level/decor/cloud.gd" id="5_cloud"]
+[ext_resource type="Script" path="res://scripts/level/decor/floating_motes.gd" id="6_motes"]
+[ext_resource type="Script" path="res://scripts/level/decor/flower_patch.gd" id="7_flowers"]
+[ext_resource type="Script" path="res://scripts/level/decor/toy_block.gd" id="8_block"]
+[ext_resource type="Script" path="res://scripts/level/decor/hot_air_balloon.gd" id="9_balloon"]
+[ext_resource type="Script" path="res://scripts/level/decor/butterflies.gd" id="10_fly"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.32, 0.56, 1, 1)
+sky_horizon_color = Color(1, 0.88, 0.9, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.55, 0.6, 1, 1)
+ground_horizon_color = Color(1, 0.88, 0.9, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+ambient_light_energy = 0.65
+glow_enabled = true
+glow_intensity = 0.6
+glow_bloom = 0.05
+glow_hdr_threshold = 0.9
+adjustment_enabled = true
+adjustment_contrast = 1.05
+adjustment_saturation = 1.12
+
+[node name="Title" type="Node3D"]
+script = ExtResource("1_title")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.383, 0.3214, 0, 0.6428, 0.766, -0.5, -0.6634, 0.5567, 0, 8, 0)
+light_color = Color(1, 0.95, 0.85, 1)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866, 0.25, -0.433, 0, 0.866, 0.5, 0.5, 0.433, -0.75, 0, 8, 0)
+light_color = Color(0.65, 0.75, 1, 1)
+light_energy = 0.35
+light_specular = 0.0
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.9945, 0.1045, 0, -0.1045, 0.9945, 0, 1.15, 4.6)
+fov = 45.0
+current = true
+
+[node name="Stage" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+script = ExtResource("2_plat")
+platform_shape = 1
+size = Vector3(4, 0.5, 4)
+top_color = Color(0.5, 0.88, 0.42, 1)
+side_color = Color(1, 0.8, 0.55, 1)
+corner_radius = 0.15
+
+[node name="LetterB" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 2.15, 0)
+script = ExtResource("8_block")
+letters = "B"
+block_color = Color(1, 0.5, 0.62, 1)
+size = 0.7
+spin_speed = 0.0
+bob = 0.1
+
+[node name="LetterU" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+script = ExtResource("8_block")
+letters = "U"
+block_color = Color(1, 0.8, 0.3, 1)
+size = 0.7
+spin_speed = 0.0
+bob = 0.1
+
+[node name="LetterD" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 2.15, 0)
+script = ExtResource("8_block")
+letters = "D"
+block_color = Color(0.45, 0.7, 1, 1)
+size = 0.7
+spin_speed = 0.0
+bob = 0.1
+
+[node name="Flowers" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.1)
+script = ExtResource("7_flowers")
+count = 10
+radius = 0.8
+seed_value = 31
+
+[node name="Butterflies" type="Node3D" parent="."]
+script = ExtResource("10_fly")
+count = 2
+radius = 2.2
+height = 1.6
+
+[node name="BalloonLeft" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 3, -7)
+script = ExtResource("9_balloon")
+radius = 1.0
+drift_radius = 0.6
+
+[node name="BalloonRight" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 4.2, -9)
+script = ExtResource("9_balloon")
+colors = Array[Color]([Color(0.4, 0.65, 1, 1), Color(1, 0.88, 0.35, 1)])
+radius = 1.3
+drift_radius = 0.6
+
+[node name="Cloud1" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.5, -10)
+script = ExtResource("5_cloud")
+drift = 0.6
+
+[node name="Cloud2" type="Node3D" parent="."]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 6.5, 1, -12)
+script = ExtResource("5_cloud")
+drift = 0.6
+
+[node name="Motes" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -2)
+script = ExtResource("6_motes")
+area = Vector3(10, 4, 5)
+
+[node name="Boy" parent="." instance=ExtResource("3_boy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.05, 0.2)
+
+[node name="Bud" parent="." instance=ExtResource("4_bud")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0.05, 0.4)
