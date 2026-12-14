@@ -136,6 +136,7 @@ func _build_visual(root: Node3D) -> void:
 	_part(_body, Toon.rounded_box(Vector3(0.38, 0.34, 0.22), 0.13), shell, Vector3(0, 0.44, 0.2))
 	_part(_body, Toon.rounded_box(Vector3(0.365, 0.325, 0.12), 0.1), accent, Vector3(0, 0.44, 0.02))
 	_part(_body, Toon.rounded_box(Vector3(0.38, 0.34, 0.24), 0.13), shell, Vector3(0, 0.44, -0.17))
+	_jets.clear()
 	for side: float in [-1.0, 1.0]:
 		# Side badge and panel screws.
 		_part(_body, Toon.rounded_cylinder(0.055, 0.02, 0.008, 20, 2), accent, Vector3(0.19 * side, 0.45, 0.2), Vector3.ONE, Vector3(0, 0, PI / 2))
