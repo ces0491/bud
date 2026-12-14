@@ -15,6 +15,7 @@ const CREATOR_SCENE := "res://scenes/character_creator.tscn"
 
 
 func _ready() -> void:
+	Music.play("level")
 	# Dress the hero the way the player designed him.
 	(boy as Boy).apply_appearance(PlayerProfile.appearance)
 	boy.display_name = PlayerProfile.display_name()

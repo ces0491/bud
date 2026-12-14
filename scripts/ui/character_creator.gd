@@ -53,6 +53,7 @@ var _leaving := false
 
 
 func _ready() -> void:
+	Music.play("menu")
 	_look = PlayerProfile.appearance
 	boy.apply_appearance(_look)
 	bud.accent_color = PlayerProfile.bud_color
