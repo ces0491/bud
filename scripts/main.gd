@@ -68,6 +68,7 @@ func _set_active(character: PlayableCharacter, announce: bool) -> void:
 func _on_gear_collected(_by: Node3D) -> void:
 	gears += 1
 	hud.set_gears(gears, total_gears)
+	(bud as Bud).emote_happy(1.2)
 	if gears == total_gears:
 		hud.show_hint("You found every gear! Bud is SO proud of you!", 5.0)
 		Sfx.play("cheer", 1.0, 0.0, 0.0)
