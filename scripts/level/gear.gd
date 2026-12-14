@@ -39,7 +39,7 @@ func _ready() -> void:
 	for i in range(8):
 		var ang := TAU * i / 8.0
 		var tooth := MeshInstance3D.new()
-		tooth.mesh = Toon.box(Vector3(0.13, 0.12, 0.13))
+		tooth.mesh = Toon.rounded_box(Vector3(0.14, 0.13, 0.14), 0.04, 2)
 		tooth.material_override = gold
 		tooth.position = Vector3(cos(ang) * 0.36, 0.0, sin(ang) * 0.36)
 		tooth.rotation.y = -ang
@@ -65,6 +65,9 @@ func _on_body_entered(body: Node3D) -> void:
 		return
 	_taken = true
 	collected.emit(body)
+	Fx.sparkle(self, _root.global_position, Color(1.0, 0.85, 0.3), 20)
+	Fx.ring_pop(self, _root.global_position, Color(1.0, 0.9, 0.5), 1.6)
+	Sfx.play("gear", 1.0, 0.0, 0.02)
 	set_deferred("monitoring", false)
 	var tw := create_tween()
 	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)

@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 GameInput="*res://scripts/autoload/game_input.gd"
 PlayerProfile="*res://scripts/autoload/player_profile.gd"
+Sfx="*res://scripts/autoload/sfx.gd"
 
 [display]
 

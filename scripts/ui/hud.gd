@@ -76,6 +76,14 @@ func set_active_character(character_name: String, color: Color) -> void:
 
 func set_gears(count: int, total: int) -> void:
 	_gears.text = "Gears %d / %d" % [count, total]
+	if count > 0:
+		_gears.pivot_offset = Vector2(_gears.size.x, _gears.size.y * 0.5)
+		_gears.scale = Vector2(1.35, 1.35)
+		_gears.modulate = Color(1.0, 0.9, 0.4)
+		var tw := create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(_gears, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_gears, "modulate", Color.WHITE, 0.4)
 
 
 func show_hint(text: String, duration: float = 4.0) -> void:

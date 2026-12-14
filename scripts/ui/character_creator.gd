@@ -112,10 +112,13 @@ func _on_swatch(property: String, color: Color) -> void:
 		bud.accent_color = color
 		bud.rebuild_visual()
 		bud.celebrate()
+		Sfx.play("bark", 1.0, -4.0, 0.1)
 	else:
 		_look.set(property, color)
 		boy.rebuild_visual()
 		boy.pop()
+		Sfx.play("pop", 1.2, -6.0, 0.15)
+		Fx.sparkle(boy, boy.global_position + Vector3.UP * 0.8, color, 8)
 	_refresh_selection()
 
 
@@ -123,6 +126,8 @@ func _on_hair_style(style: int) -> void:
 	_look.hair_style = style as BoyAppearance.HairStyle
 	boy.rebuild_visual()
 	boy.pop()
+	Sfx.play("click", 1.0, -4.0, 0.1)
+	Fx.sparkle(boy, boy.global_position + Vector3.UP * 1.4, _look.hair_color, 10)
 	_refresh_selection()
 
 
@@ -145,6 +150,8 @@ func _on_surprise() -> void:
 	bud.rebuild_visual()
 	boy.celebrate()
 	bud.celebrate()
+	Sfx.play("swap")
+	Fx.confetti(boy, boy.global_position + Vector3.UP * 0.5, 30)
 	_refresh_selection()
 
 
@@ -155,6 +162,8 @@ func _on_go() -> void:
 	PlayerProfile.save_profile()
 	boy.celebrate()
 	bud.celebrate()
+	Sfx.play("cheer", 1.0, 0.0, 0.0)
+	Fx.confetti(boy, boy.global_position + Vector3.UP * 0.5, 50)
 	await get_tree().create_timer(0.6).timeout
 	get_tree().change_scene_to_file(GAME_SCENE)
 

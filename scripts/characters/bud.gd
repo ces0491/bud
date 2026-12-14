@@ -14,7 +14,11 @@ var _ear_r: Node3D
 var _tail: Node3D
 var _legs: Array[Node3D] = []
 var _jet: MeshInstance3D
+var _trail: CPUParticles3D
+var _eyes: Array[Node3D] = []
 var _trot := 0.0
+var _blink_timer := 1.5
+var _blink_left := 0.0
 
 
 func _build_visual(root: Node3D) -> void:
@@ -41,9 +45,12 @@ func _build_visual(root: Node3D) -> void:
 	_head = _pivot(_body, Vector3(0, 0.62, 0.3))
 	_part(_head, Toon.sphere(0.24), shell, Vector3.ZERO)
 	_part(_head, Toon.sphere(0.19), visor, Vector3(0, 0, 0.15), Vector3(1.0, 0.75, 0.5))
+	_eyes.clear()
 	for side in [-1.0, 1.0]:
 		var x: float = side
-		_part(_head, Toon.sphere(0.045), eyes, Vector3(0.075 * x, 0.02, 0.24), Vector3(1.0, 1.3, 0.5))
+		var eye := _pivot(_head, Vector3(0.075 * x, 0.02, 0.24))
+		_part(eye, Toon.sphere(0.045), eyes, Vector3.ZERO, Vector3(1.0, 1.3, 0.5))
+		_eyes.append(eye)
 	_ear_l = _pivot(_head, Vector3(0.2, 0.1, 0))
 	_ear_r = _pivot(_head, Vector3(-0.2, 0.1, 0))
 	for ear: Node3D in [_ear_l, _ear_r]:
@@ -61,6 +68,39 @@ func _build_visual(root: Node3D) -> void:
 	_jet = _part(_body, Toon.cylinder(0.12, 0.0, 0.35), Toon.glow(eye_color, 0.8), Vector3.ZERO)
 	_jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_jet.visible = false
+
+	# Sparkly jet trail while hovering.
+	_trail = CPUParticles3D.new()
+	_trail.emitting = false
+	_trail.amount = 28
+	_trail.lifetime = 0.4
+	_trail.local_coords = false
+	var dot := SphereMesh.new()
+	dot.radius = 0.05
+	dot.height = 0.1
+	dot.radial_segments = 8
+	dot.rings = 4
+	_trail.mesh = dot
+	var trail_mat := StandardMaterial3D.new()
+	trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	trail_mat.vertex_color_use_as_albedo = true
+	trail_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_trail.material_override = trail_mat
+	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(eye_color, 1.0), Color(1, 1, 1, 0)])
+	_trail.color_ramp = fade
+	var shrink := Curve.new()
+	shrink.add_point(Vector2(0, 1))
+	shrink.add_point(Vector2(1, 0))
+	_trail.scale_amount_curve = shrink
+	_trail.direction = Vector3.DOWN
+	_trail.spread = 15.0
+	_trail.initial_velocity_min = 1.5
+	_trail.initial_velocity_max = 2.5
+	_trail.gravity = Vector3.ZERO
+	_body.add_child(_trail)
+	_trail.position = Vector3(0, 0.1, 0)
 
 
 func _animate(delta: float, horizontal_speed: float) -> void:
@@ -95,5 +135,15 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 	_head.rotation.x = lerpf(_head.rotation.x, look, k)
 
 	_jet.visible = is_hovering
+	_trail.emitting = is_hovering
 	if is_hovering:
 		_jet.scale = Vector3(1.0, 0.8 + randf() * 0.4, 1.0)
+
+	_blink_timer -= delta
+	if _blink_timer <= 0.0:
+		_blink_timer = randf_range(1.8, 4.0)
+		_blink_left = 0.12
+	_blink_left = maxf(_blink_left - delta, 0.0)
+	var lid := 0.15 if _blink_left > 0.0 else 1.0
+	for eye in _eyes:
+		eye.scale.y = lerpf(eye.scale.y, lid, 1.0 - exp(-40.0 * delta))

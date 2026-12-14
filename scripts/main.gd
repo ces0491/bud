@@ -58,6 +58,11 @@ func _set_active(character: PlayableCharacter, announce: bool) -> void:
 	hud.set_active_character(character.display_name, character.hud_color)
 	if announce:
 		character.celebrate()
+		Fx.sparkle(character, character.global_position + Vector3.UP * 0.6, character.hud_color, 16)
+		Fx.ring_pop(character, character.global_position + Vector3.UP * 0.05, character.hud_color, 1.8)
+		Sfx.play("swap")
+		if character == bud:
+			Sfx.play("bark", 1.0, 0.0, 0.08)
 
 
 func _on_gear_collected(_by: Node3D) -> void:
@@ -65,3 +70,8 @@ func _on_gear_collected(_by: Node3D) -> void:
 	hud.set_gears(gears, total_gears)
 	if gears == total_gears:
 		hud.show_hint("You found every gear! Bud is SO proud of you!", 5.0)
+		Sfx.play("cheer", 1.0, 0.0, 0.0)
+		Sfx.play("bark", 1.0, 0.0, 0.08)
+		for c: PlayableCharacter in [boy, bud]:
+			c.celebrate()
+			Fx.confetti(c, c.global_position + Vector3.UP, 50)

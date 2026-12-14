@@ -11,6 +11,9 @@ var _arm_r: Node3D
 var _leg_l: Node3D
 var _leg_r: Node3D
 var _walk_phase := 0.0
+var _eyes: Array[Node3D] = []
+var _blink_timer := 2.0
+var _blink_left := 0.0
 
 
 func apply_appearance(new_appearance: BoyAppearance) -> void:
@@ -58,12 +61,15 @@ func _build_visual(root: Node3D) -> void:
 	# Big friendly head.
 	_head = _pivot(_body, Vector3(0, 1.2, 0))
 	_part(_head, Toon.sphere(0.33), skin, Vector3.ZERO)
+	_eyes.clear()
 	for side in [-1.0, 1.0]:
 		var x: float = side
 		_part(_head, Toon.sphere(0.07), skin, Vector3(0.32 * x, -0.02, 0))
-		_part(_head, Toon.sphere(0.075), white, Vector3(0.12 * x, 0.02, 0.29), Vector3(1.0, 1.25, 0.6))
-		_part(_head, Toon.sphere(0.045), pupil, Vector3(0.12 * x, 0.02, 0.33), Vector3(1.0, 1.2, 0.5))
-		_part(_head, Toon.sphere(0.015), sparkle, Vector3(0.12 * x - 0.015, 0.045, 0.355))
+		var eye := _pivot(_head, Vector3(0.12 * x, 0.02, 0.29))
+		_part(eye, Toon.sphere(0.075), white, Vector3.ZERO, Vector3(1.0, 1.25, 0.6))
+		_part(eye, Toon.sphere(0.045), pupil, Vector3(0, 0, 0.04), Vector3(1.0, 1.2, 0.5))
+		_part(eye, Toon.sphere(0.015), sparkle, Vector3(-0.015, 0.025, 0.065))
+		_eyes.append(eye)
 		_part(_head, Toon.sphere(0.05), blush, Vector3(0.2 * x, -0.1, 0.255), Vector3(1.0, 0.6, 0.4))
 	_part(_head, Toon.capsule(0.025, 0.12), mouth, Vector3(0, -0.13, 0.305), Vector3.ONE, Vector3(0, 0, PI / 2))
 	_build_hair(hair)
@@ -121,3 +127,13 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 	_arm_r.rotation.z = lerpf(_arm_r.rotation.z, -arm_out, k)
 	_body.position.y = lerpf(_body.position.y, bob, k)
 	_head.rotation.z = lerpf(_head.rotation.z, sin(_walk_phase) * 0.05 * t, k)
+
+	# Blink every few seconds.
+	_blink_timer -= delta
+	if _blink_timer <= 0.0:
+		_blink_timer = randf_range(2.0, 4.5)
+		_blink_left = 0.13
+	_blink_left = maxf(_blink_left - delta, 0.0)
+	var lid := 0.1 if _blink_left > 0.0 else 1.0
+	for eye in _eyes:
+		eye.scale.y = lerpf(eye.scale.y, lid, 1.0 - exp(-40.0 * delta))

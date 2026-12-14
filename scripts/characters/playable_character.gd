@@ -39,6 +39,11 @@ signal landed
 @export var catch_up_distance := 6.0
 @export var teleport_distance := 18.0
 
+@export_group("Juice")
+## Pitch multiplier for this character's sounds (Bud squeaks higher).
+@export var voice_pitch := 1.0
+@export var blob_shadow_size := 0.9
+
 @export_group("")
 @export var kill_height := -15.0
 
@@ -69,6 +74,10 @@ var _ai_hold_timer := 0.0
 var _ai_cooldown := 0.0
 var _ai_stuck := 0.0
 
+var _blob: MeshInstance3D
+var _step_timer := 0.0
+var _was_hovering := false
+
 
 func _ready() -> void:
 	visual = Node3D.new()
@@ -76,6 +85,7 @@ func _ready() -> void:
 	add_child(visual)
 	_build_visual(visual)
 	_safe_position = global_position
+	_make_blob_shadow()
 
 
 ## Override in subclasses to build the character's look.
@@ -192,13 +202,31 @@ func _physics_process(delta: float) -> void:
 	if hvel.length() > 0.3:
 		_yaw = lerp_angle(_yaw, atan2(hvel.x, hvel.z), 1.0 - exp(-turn_speed * delta))
 
+	var fall_speed := velocity.y
 	move_and_slide()
 
 	var now_on_floor := is_on_floor()
 	if now_on_floor and not _was_on_floor:
 		_squash = Vector3(1.3, 0.7, 1.3)
+		if fall_speed < -7.0:
+			Fx.dust(self, global_position, 10, true)
+			_sfx("land")
+		elif fall_speed < -2.5:
+			Fx.dust(self, global_position, 4, true)
 		landed.emit()
 	_was_on_floor = now_on_floor
+
+	# Little dust puffs while running.
+	if now_on_floor and hvel.length() > 3.5:
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = 0.24
+			Fx.dust(self, global_position, 2)
+
+	if is_hovering and not _was_hovering:
+		_sfx("whoosh")
+	_was_hovering = is_hovering
+	_update_blob_shadow()
 
 	if now_on_floor:
 		_safe_timer += delta
@@ -221,7 +249,57 @@ func _start_jump(strength: float, air_jump: bool) -> void:
 	_squash = Vector3(0.75, 1.3, 0.75)
 	if air_jump:
 		_spin = TAU
+		Fx.sparkle(self, global_position + Vector3.UP * 0.3, Color(1.0, 0.95, 0.7), 10)
+		_sfx("air_jump")
+	else:
+		Fx.dust(self, global_position, 5)
+		_sfx("jump")
 	jumped.emit()
+
+
+func _sfx(sound_name: String) -> void:
+	# The AI-controlled partner is a bit quieter so the player's own actions stand out.
+	Sfx.play(sound_name, voice_pitch, 0.0 if player_controlled else -8.0)
+
+
+func _make_blob_shadow() -> void:
+	var tex := GradientTexture2D.new()
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(0.2, 0.1, 0.35, 0.4), Color(0.2, 0.1, 0.35, 0.3), Color(0.2, 0.1, 0.35, 0.0)])
+	tex.gradient = g
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = tex
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(blob_shadow_size, blob_shadow_size)
+	_blob = MeshInstance3D.new()
+	_blob.mesh = plane
+	_blob.material_override = mat
+	_blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_blob.top_level = true
+	add_child(_blob)
+
+
+## Soft round shadow under the character so jumps are easy to judge.
+func _update_blob_shadow() -> void:
+	var from := global_position + Vector3.UP * 0.2
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 20.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_blob.visible = false
+		return
+	_blob.visible = true
+	var hit_pos: Vector3 = hit.position
+	var height := global_position.y - hit_pos.y
+	var factor := clampf(1.0 - height / 8.0, 0.35, 1.0)
+	_blob.global_position = hit_pos + Vector3.UP * 0.03
+	_blob.scale = Vector3(factor, 1.0, factor)
+	_blob.transparency = 1.0 - factor
 
 
 func _get_player_move() -> Vector3:
@@ -256,6 +334,8 @@ func _respawn() -> void:
 	velocity = Vector3.ZERO
 	_squash = Vector3.ONE * 0.2
 	reset_physics_interpolation()
+	Fx.dust(self, global_position, 10, true)
+	_sfx("pop")
 
 
 # --- Follow AI -------------------------------------------------------------
@@ -333,6 +413,8 @@ func _teleport_to_partner() -> void:
 	_squash = Vector3.ONE * 0.15
 	_ai_stuck = 0.0
 	reset_physics_interpolation()
+	Fx.dust(self, global_position, 8, true)
+	_sfx("pop")
 
 
 # --- Visual helpers ----------------------------------------------------------

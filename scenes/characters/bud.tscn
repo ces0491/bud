@@ -18,6 +18,8 @@ max_air_jumps = 0
 can_hover = true
 hover_duration = 1.2
 follow_distance = 1.8
+voice_pitch = 1.35
+blob_shadow_size = 0.8
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
