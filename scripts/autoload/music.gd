@@ -72,6 +72,18 @@ func stop() -> void:
 	_player.stop()
 
 
+## Briefly lowers the music, e.g. under a fanfare.
+func duck(seconds: float = 2.5, amount_db: float = 10.0) -> void:
+	if not _player.playing:
+		return
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(_player, "volume_db", volume_db - amount_db, 0.2)
+	_fade.tween_interval(seconds)
+	_fade.tween_property(_player, "volume_db", volume_db, 1.0)
+
+
 func _start(track: String) -> void:
 	var stream: AudioStream = _tracks[track]
 	if _player.stream == stream and _player.playing:

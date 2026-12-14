@@ -67,6 +67,42 @@ static func box(size: Vector3) -> BoxMesh:
 	return m
 
 
+## Chunky faceted star (like a toy gem), facing +Z.
+static func star(outer: float, inner: float, depth: float, points: int = 5) -> ArrayMesh:
+	var ring: Array[Vector2] = []
+	for i in points * 2:
+		var a := PI / 2.0 + PI * i / points
+		var r := outer if i % 2 == 0 else inner
+		ring.append(Vector2(cos(a) * r, sin(a) * r))
+	var hd := depth * 0.5
+	var cf := Vector3(0, 0, hd * 1.8)
+	var cb := Vector3(0, 0, -hd * 1.8)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var fa := Vector3(a.x, a.y, hd)
+		var fb := Vector3(b.x, b.y, hd)
+		var ba := Vector3(a.x, a.y, -hd)
+		var bb := Vector3(b.x, b.y, -hd)
+		var nf := (fb - fa).cross(cf - fa).normalized()
+		if nf.z < 0.0:
+			nf = -nf
+		_tri(st, fa, fb, cf, nf, nf, nf)
+		var nb := (bb - ba).cross(cb - ba).normalized()
+		if nb.z > 0.0:
+			nb = -nb
+		_tri(st, ba, bb, cb, nb, nb, nb)
+		var ns := Vector3(b.y - a.y, -(b.x - a.x), 0).normalized()
+		var mid := (a + b) * 0.5
+		if ns.dot(Vector3(mid.x, mid.y, 0)) < 0.0:
+			ns = -ns
+		_tri(st, fa, ba, bb, ns, ns, ns)
+		_tri(st, fa, bb, fb, ns, ns, ns)
+	return st.commit()
+
+
 # --- Rounded meshes -------------------------------------------------------------
 
 ## A box with smoothly rounded edges and corners, centred on the origin.

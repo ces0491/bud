@@ -9,6 +9,7 @@ extends Node3D
 var active: PlayableCharacter
 var gears := 0
 var total_gears := 0
+var level_complete := false
 
 
 const CREATOR_SCENE := "res://scenes/character_creator.tscn"
@@ -22,6 +23,9 @@ func _ready() -> void:
 	(bud as Bud).accent_color = PlayerProfile.bud_color
 	bud.rebuild_visual()
 	hud.change_look_pressed.connect(_open_creator)
+	hud.play_again_pressed.connect(get_tree().reload_current_scene)
+	for goal in get_tree().get_nodes_in_group("goal"):
+		goal.connect("reached", _on_goal_reached)
 
 	boy.partner = bud
 	bud.partner = boy
@@ -41,6 +45,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if level_complete:
+		return
 	if Input.is_action_just_pressed("switch_character"):
 		_set_active(bud if active == boy else boy, true)
 	if Input.is_action_just_pressed("menu"):
@@ -77,3 +83,25 @@ func _on_gear_collected(_by: Node3D) -> void:
 		for c: PlayableCharacter in [boy, bud]:
 			c.celebrate()
 			Fx.confetti(c, c.global_position + Vector3.UP, 50)
+
+
+func _on_goal_reached(by: PlayableCharacter) -> void:
+	if level_complete:
+		return
+	level_complete = true
+	var other := bud if by == boy else boy
+	other._teleport_to_partner()
+	boy.frozen = true
+	bud.frozen = true
+	Music.duck(3.0)
+	Sfx.play("fanfare", 1.0, 0.0, 0.0)
+	(bud as Bud).emote_happy(6.0)
+	# A few rounds of happy jumps and confetti.
+	for i in 3:
+		for c: PlayableCharacter in [boy, bud]:
+			c.celebrate()
+			Fx.confetti(c, c.global_position + Vector3.UP * 0.8, 35)
+		if i == 0:
+			Sfx.play("bark", 1.0, 0.0, 0.08)
+		await get_tree().create_timer(0.7).timeout
+	hud.show_level_complete(gears, total_gears)

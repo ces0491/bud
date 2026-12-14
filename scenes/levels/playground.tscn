@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/level/decor/butterflies.gd" id="9_fly"]
 [ext_resource type="Script" path="res://scripts/level/decor/floating_motes.gd" id="10_motes"]
 [ext_resource type="Shader" path="res://shaders/water.gdshader" id="11_water"]
+[ext_resource type="Script" path="res://scripts/level/goal_flag.gd" id="12_goal"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.3, 0.55, 1, 1)
@@ -192,23 +193,6 @@ size = Vector3(6, 1, 6)
 top_color = Color(0.55, 0.95, 0.8, 1)
 side_color = Color(0.38, 0.7, 1, 1)
 
-[node name="FlagPole" type="StaticBody3D" parent="Geometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 9.5, -54)
-script = ExtResource("5_plat")
-platform_shape = 1
-size = Vector3(0.18, 3, 0.18)
-top_color = Color(0.97, 0.97, 1, 1)
-corner_radius = 0.08
-frosting = false
-
-[node name="Flag" type="StaticBody3D" parent="Geometry"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 10.55, -54)
-script = ExtResource("5_plat")
-size = Vector3(1.2, 0.8, 0.1)
-top_color = Color(1, 0.4, 0.42, 1)
-corner_radius = 0.05
-frosting = false
-
 [node name="Decor" type="Node3D" parent="."]
 
 [node name="Tree1" type="StaticBody3D" parent="Decor"]
@@ -348,6 +332,10 @@ puffs = 4
 [node name="BouncePad" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -43.5)
 script = ExtResource("3_pad")
+
+[node name="Goal" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 8, -53.6)
+script = ExtResource("12_goal")
 
 [node name="Gears" type="Node3D" parent="."]
 

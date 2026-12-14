@@ -28,6 +28,8 @@ func _ready() -> void:
 	_streams["click"] = _notes([1568.0], [0.07], 0.3)
 	_streams["cheer"] = _notes([1046.5, 1318.5, 1568.0, 2093.0, 1568.0, 2093.0],
 			[0.08, 0.08, 0.08, 0.14, 0.08, 0.45], 0.36)
+	_streams["fanfare"] = _notes([523.25, 659.25, 783.99, 1046.5, 0.0, 783.99, 1046.5, 1318.5, 1568.0],
+			[0.12, 0.12, 0.12, 0.3, 0.06, 0.12, 0.12, 0.12, 0.8], 0.42)
 
 
 func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0, variation: float = 0.05) -> void:
@@ -66,6 +68,10 @@ func _notes(freqs: Array, durations: Array, vol: float) -> AudioStreamWAV:
 	for k in freqs.size():
 		var f: float = freqs[k]
 		var duration: float = durations[k]
+		if f <= 0.0:
+			for i in int(duration * RATE):
+				s.append(0.0)
+			continue
 		for i in int(duration * RATE):
 			var t := float(i) / RATE
 			var ph := TAU * f * t

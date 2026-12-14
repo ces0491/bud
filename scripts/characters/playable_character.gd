@@ -49,6 +49,8 @@ signal landed
 
 var partner: PlayableCharacter
 var player_controlled := false
+## When true the character ignores input and AI (e.g. during a celebration).
+var frozen := false
 var visual: Node3D
 var is_hovering := false
 var jump_is_held := false
@@ -147,7 +149,9 @@ func _physics_process(delta: float) -> void:
 	var move_dir := Vector3.ZERO
 	var jump_pressed := false
 	var jump_held := false
-	if player_controlled:
+	if frozen:
+		_speed_mult = 1.0
+	elif player_controlled:
 		_speed_mult = 1.0
 		move_dir = _get_player_move()
 		jump_pressed = Input.is_action_just_pressed("jump")
