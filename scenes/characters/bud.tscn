@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/bud.gd" id="1_bud"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_bud"]
+radius = 0.3
+height = 0.7
+
+[node name="Bud" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_bud")
+display_name = "Bud"
+hud_color = Color(1, 0.72, 0.35, 1)
+move_speed = 8.0
+jump_velocity = 7.5
+max_air_jumps = 0
+can_hover = true
+hover_duration = 1.2
+follow_distance = 1.8
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0)
+shape = SubResource("CapsuleShape3D_bud")

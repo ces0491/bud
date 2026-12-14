@@ -1,0 +1,347 @@
+class_name PlayableCharacter
+extends CharacterBody3D
+## Shared platforming controller for the Boy and Bud.
+## When `player_controlled` is false the character follows its `partner`
+## automatically (walks, jumps gaps/ledges, teleports if left behind).
+
+signal jumped
+signal landed
+
+@export var display_name := "Hero"
+@export var hud_color := Color.WHITE
+
+@export_group("Movement")
+@export var move_speed := 7.0
+@export var acceleration := 45.0
+@export var air_acceleration := 24.0
+@export var friction := 60.0
+@export var turn_speed := 14.0
+
+@export_group("Jumping")
+@export var jump_velocity := 9.0
+@export var air_jump_velocity := 7.5
+@export var max_air_jumps := 0
+@export var gravity := 24.0
+@export var fall_gravity_multiplier := 1.6
+## Extra gravity when jump is released early, for short hops.
+@export var short_hop_gravity_multiplier := 2.2
+@export var max_fall_speed := 30.0
+@export var coyote_time := 0.12
+@export var jump_buffer_time := 0.14
+
+@export_group("Hover")
+@export var can_hover := false
+@export var hover_duration := 1.2
+@export var hover_fall_speed := -0.6
+
+@export_group("Follow AI")
+@export var follow_distance := 2.2
+@export var catch_up_distance := 6.0
+@export var teleport_distance := 18.0
+
+@export_group("")
+@export var kill_height := -15.0
+
+var partner: PlayableCharacter
+var player_controlled := false
+var visual: Node3D
+var is_hovering := false
+var jump_is_held := false
+var anim_time := 0.0
+
+var _yaw := PI
+var _spin := 0.0
+var _squash := Vector3.ONE
+var _coyote := 0.0
+var _jump_buffer := 0.0
+var _air_jumps_left := 0
+var _hover_left := 0.0
+var _boosted := false
+var _was_on_floor := true
+var _safe_position := Vector3.ZERO
+var _safe_timer := 0.0
+var _speed_mult := 1.0
+
+var _ai_move := Vector3.ZERO
+var _ai_jump_pressed := false
+var _ai_jump_held := false
+var _ai_hold_timer := 0.0
+var _ai_cooldown := 0.0
+var _ai_stuck := 0.0
+
+
+func _ready() -> void:
+	visual = Node3D.new()
+	visual.name = "Visual"
+	add_child(visual)
+	_build_visual(visual)
+	_safe_position = global_position
+
+
+## Override in subclasses to build the character's look.
+func _build_visual(_root: Node3D) -> void:
+	pass
+
+
+## Override in subclasses for procedural animation (called every physics tick).
+func _animate(_delta: float, _horizontal_speed: float) -> void:
+	pass
+
+
+func rebuild_visual() -> void:
+	for child in visual.get_children():
+		child.queue_free()
+	_build_visual(visual)
+
+
+func set_player_controlled(value: bool) -> void:
+	player_controlled = value
+	_ai_move = Vector3.ZERO
+	_ai_stuck = 0.0
+
+
+func get_facing_direction() -> Vector3:
+	return Vector3(sin(_yaw), 0.0, cos(_yaw))
+
+
+func bounce(strength: float) -> void:
+	velocity.y = strength
+	_boosted = true
+	_coyote = 0.0
+	_jump_buffer = 0.0
+	_air_jumps_left = max_air_jumps
+	_hover_left = hover_duration
+	_squash = Vector3(0.7, 1.4, 0.7)
+	_spin = TAU
+
+
+## A happy little hop, used when you switch to this character.
+func celebrate() -> void:
+	if is_on_floor():
+		velocity.y = 5.0
+		_boosted = true
+	_spin = TAU
+	_squash = Vector3(0.8, 1.25, 0.8)
+
+
+func _physics_process(delta: float) -> void:
+	var move_dir := Vector3.ZERO
+	var jump_pressed := false
+	var jump_held := false
+	if player_controlled:
+		_speed_mult = 1.0
+		move_dir = _get_player_move()
+		jump_pressed = Input.is_action_just_pressed("jump")
+		jump_held = Input.is_action_pressed("jump")
+	else:
+		_update_follow_ai(delta)
+		move_dir = _ai_move
+		jump_pressed = _ai_jump_pressed
+		jump_held = _ai_jump_held
+	jump_is_held = jump_held
+
+	var on_floor := is_on_floor()
+	if on_floor:
+		_coyote = coyote_time
+		_air_jumps_left = max_air_jumps
+		_hover_left = hover_duration
+	else:
+		_coyote = maxf(_coyote - delta, 0.0)
+	_jump_buffer = jump_buffer_time if jump_pressed else maxf(_jump_buffer - delta, 0.0)
+
+	if _jump_buffer > 0.0 and _coyote > 0.0:
+		_start_jump(jump_velocity, false)
+	elif jump_pressed and not on_floor and _air_jumps_left > 0:
+		_air_jumps_left -= 1
+		_start_jump(air_jump_velocity, true)
+
+	# Gravity, short hops and hovering.
+	is_hovering = false
+	if not on_floor:
+		var g := gravity
+		if velocity.y < 0.0:
+			g *= fall_gravity_multiplier
+			_boosted = false
+		elif not jump_held and not _boosted:
+			g *= short_hop_gravity_multiplier
+		velocity.y -= g * delta
+		if can_hover and jump_held and velocity.y < 0.0 and _hover_left > 0.0:
+			is_hovering = true
+			_hover_left -= delta
+			velocity.y = move_toward(velocity.y, hover_fall_speed, 90.0 * delta)
+		velocity.y = maxf(velocity.y, -max_fall_speed)
+
+	# Horizontal movement.
+	var hvel := Vector3(velocity.x, 0.0, velocity.z)
+	var target := move_dir * move_speed * _speed_mult
+	var accel := air_acceleration
+	if on_floor:
+		accel = acceleration if move_dir.length_squared() > 0.001 else friction
+	hvel = hvel.move_toward(target, accel * delta)
+	velocity.x = hvel.x
+	velocity.z = hvel.z
+	if hvel.length() > 0.3:
+		_yaw = lerp_angle(_yaw, atan2(hvel.x, hvel.z), 1.0 - exp(-turn_speed * delta))
+
+	move_and_slide()
+
+	var now_on_floor := is_on_floor()
+	if now_on_floor and not _was_on_floor:
+		_squash = Vector3(1.3, 0.7, 1.3)
+		landed.emit()
+	_was_on_floor = now_on_floor
+
+	if now_on_floor:
+		_safe_timer += delta
+		if _safe_timer > 0.35:
+			_safe_position = global_position
+	else:
+		_safe_timer = 0.0
+
+	if global_position.y < kill_height:
+		_respawn()
+
+	_update_visual(delta, hvel.length())
+
+
+func _start_jump(strength: float, air_jump: bool) -> void:
+	velocity.y = strength
+	_coyote = 0.0
+	_jump_buffer = 0.0
+	_boosted = false
+	_squash = Vector3(0.75, 1.3, 0.75)
+	if air_jump:
+		_spin = TAU
+	jumped.emit()
+
+
+func _get_player_move() -> Vector3:
+	var raw := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return Vector3(raw.x, 0.0, raw.y)
+	var forward := -cam.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := cam.global_basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var dir := right * raw.x - forward * raw.y
+	return dir.limit_length(1.0)
+
+
+func _update_visual(delta: float, horizontal_speed: float) -> void:
+	anim_time += delta
+	_squash = _squash.lerp(Vector3.ONE, 1.0 - exp(-10.0 * delta))
+	_spin = maxf(_spin - TAU * delta / 0.45, 0.0)
+	visual.scale = _squash
+	visual.rotation.y = _yaw + _spin
+	_animate(delta, horizontal_speed)
+
+
+func _respawn() -> void:
+	if not player_controlled and partner != null:
+		_teleport_to_partner()
+		return
+	global_position = _safe_position + Vector3.UP * 0.5
+	velocity = Vector3.ZERO
+	_squash = Vector3.ONE * 0.2
+	reset_physics_interpolation()
+
+
+# --- Follow AI -------------------------------------------------------------
+
+func _update_follow_ai(delta: float) -> void:
+	_ai_move = Vector3.ZERO
+	_ai_jump_pressed = false
+	_speed_mult = 1.0
+	_ai_cooldown = maxf(_ai_cooldown - delta, 0.0)
+	_ai_hold_timer = maxf(_ai_hold_timer - delta, 0.0)
+	if partner == null:
+		_ai_jump_held = false
+		return
+
+	var to := partner.global_position - global_position
+	var flat := Vector3(to.x, 0.0, to.z)
+	var dist := flat.length()
+	if to.length() > teleport_distance:
+		_teleport_to_partner()
+		return
+
+	if dist > follow_distance:
+		var urgency := clampf((dist - follow_distance) / 2.0, 0.35, 1.0)
+		_ai_move = flat / dist * urgency
+		if dist > catch_up_distance:
+			_speed_mult = 1.25
+
+	var moving := _ai_move.length() > 0.1
+	if is_on_floor():
+		if moving and _ai_cooldown <= 0.0:
+			var wants_jump := false
+			if is_on_wall():
+				wants_jump = true
+			elif to.y > 0.8 and dist < 5.0:
+				wants_jump = true
+			elif to.y > -1.0 and not _ground_ahead(_ai_move.normalized(), 0.9):
+				wants_jump = true
+			if wants_jump:
+				_ai_jump_pressed = true
+				_ai_hold_timer = 0.6
+				_ai_cooldown = 0.5
+	elif moving and to.y > -0.5:
+		# Keep holding jump to cross gaps (hover), and air-jump when falling.
+		if velocity.y < 0.0 and _air_jumps_left > 0 and _ai_cooldown <= 0.0:
+			_ai_jump_pressed = true
+			_ai_cooldown = 0.5
+		_ai_hold_timer = maxf(_ai_hold_timer, 0.1)
+	_ai_jump_held = _ai_hold_timer > 0.0 or _ai_jump_pressed
+
+	# Give up and pop next to the partner if we're stuck for a while.
+	var hspeed := Vector2(velocity.x, velocity.z).length()
+	if dist > follow_distance * 2.0 and (hspeed < 0.8 or absf(to.y) > 3.0):
+		_ai_stuck += delta
+	else:
+		_ai_stuck = 0.0
+	if _ai_stuck > 2.5 and partner.is_on_floor():
+		_teleport_to_partner()
+
+
+func _ground_ahead(dir: Vector3, distance: float) -> bool:
+	var from := global_position + Vector3.UP * 0.5 + dir * distance
+	var query := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 3.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty()
+
+
+func _teleport_to_partner() -> void:
+	var behind := partner.global_position - partner.get_facing_direction() * 1.0
+	var query := PhysicsRayQueryParameters3D.create(behind + Vector3.UP * 1.0, behind + Vector3.DOWN * 2.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var spot := behind if not hit.is_empty() else partner.global_position
+	global_position = spot + Vector3.UP * 0.2
+	velocity = Vector3.ZERO
+	_yaw = partner._yaw
+	_squash = Vector3.ONE * 0.15
+	_ai_stuck = 0.0
+	reset_physics_interpolation()
+
+
+# --- Visual helpers ----------------------------------------------------------
+
+func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	parent.add_child(n)
+	return n
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3,
+		scl: Vector3 = Vector3.ONE, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = scl
+	parent.add_child(mi)
+	return mi

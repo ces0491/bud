@@ -1,0 +1,13 @@
+# Godot 4+ generated files
+.godot/
+/android/
+
+# Exports
+*.apk
+*.aab
+*.ipa
+/export/
+
+# OS junk
+.DS_Store
+Thumbs.db

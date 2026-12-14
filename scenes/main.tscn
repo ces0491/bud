@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/levels/playground.tscn" id="2_level"]
+[ext_resource type="PackedScene" path="res://scenes/characters/boy.tscn" id="3_boy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bud.tscn" id="4_bud"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="5_cam"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="6_hud"]
+[ext_resource type="Script" path="res://scripts/ui/touch_controls.gd" id="7_touch"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Playground" parent="." instance=ExtResource("2_level")]
+
+[node name="Boy" parent="." instance=ExtResource("3_boy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 4)
+
+[node name="Bud" parent="." instance=ExtResource("4_bud")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.1, 4.5)
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("5_cam")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("6_hud")
+
+[node name="TouchControls" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("7_touch")

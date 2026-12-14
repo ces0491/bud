@@ -1,0 +1,371 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="1_toon"]
+[ext_resource type="Script" path="res://scripts/level/gear.gd" id="2_gear"]
+[ext_resource type="Script" path="res://scripts/level/bounce_pad.gd" id="3_pad"]
+[ext_resource type="Script" path="res://scripts/level/hint_zone.gd" id="4_hint"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.32, 0.58, 1, 1)
+sky_horizon_color = Color(0.78, 0.9, 1, 1)
+ground_bottom_color = Color(0.55, 0.7, 1, 1)
+ground_horizon_color = Color(0.78, 0.9, 1, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+fog_enabled = true
+fog_light_color = Color(0.78, 0.9, 1, 1)
+fog_density = 0.004
+fog_sky_affect = 0.0
+
+[sub_resource type="ShaderMaterial" id="Mat_grass"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(0.48, 0.85, 0.42, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_dirt"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(0.85, 0.58, 0.42, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_path"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(1, 0.87, 0.62, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_pink"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(1, 0.62, 0.74, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_blue"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(0.5, 0.75, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_yellow"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(1, 0.86, 0.38, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_purple"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(0.72, 0.6, 1, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_mint"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(0.55, 0.95, 0.8, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_trunk"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(0.65, 0.42, 0.28, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_leaves"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(0.35, 0.8, 0.45, 1)
+shader_parameter/rim_strength = 0.25
+
+[sub_resource type="ShaderMaterial" id="Mat_cloud"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(1, 1, 1, 1)
+shader_parameter/shade_tint = Color(0.8, 0.82, 1, 1)
+shader_parameter/rim_strength = 0.4
+shader_parameter/emission_strength = 0.15
+
+[sub_resource type="ShaderMaterial" id="Mat_flag"]
+render_priority = 0
+shader = ExtResource("1_toon")
+shader_parameter/albedo = Color(1, 0.38, 0.38, 1)
+shader_parameter/emission_strength = 0.1
+
+[node name="Playground" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.383, 0.3214, 0, 0.6428, 0.766, -0.5, -0.6634, 0.5567, 0, 12, 0)
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 1.1
+shadow_enabled = true
+directional_shadow_max_distance = 60.0
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="StartIsland" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+use_collision = true
+radius = 8.0
+height = 2.0
+sides = 40
+material = SubResource("Mat_grass")
+
+[node name="IslandRoots" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, -1, 0, -5, 0)
+radius = 7.8
+height = 6.0
+sides = 40
+cone = true
+material = SubResource("Mat_dirt")
+
+[node name="Bridge" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -11)
+use_collision = true
+size = Vector3(3, 1, 8)
+material = SubResource("Mat_path")
+
+[node name="PinkPlaza" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -19)
+use_collision = true
+size = Vector3(8, 1, 8)
+material = SubResource("Mat_pink")
+
+[node name="Stone1" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -26)
+use_collision = true
+radius = 1.2
+height = 1.0
+sides = 24
+material = SubResource("Mat_mint")
+
+[node name="Stone2" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, -29.5)
+use_collision = true
+radius = 1.2
+height = 1.0
+sides = 24
+material = SubResource("Mat_mint")
+
+[node name="Stone3" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -33)
+use_collision = true
+radius = 1.2
+height = 1.0
+sides = 24
+material = SubResource("Mat_mint")
+
+[node name="YellowPlaza" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -40)
+use_collision = true
+size = Vector3(10, 1, 10)
+material = SubResource("Mat_yellow")
+
+[node name="TallLedge" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 2.1, -42)
+use_collision = true
+size = Vector3(4, 2.2, 4)
+material = SubResource("Mat_pink")
+
+[node name="BudTunnel" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 2, -42)
+use_collision = true
+size = Vector3(3, 2, 4)
+material = SubResource("Mat_blue")
+
+[node name="Passage" type="CSGBox3D" parent="Geometry/BudTunnel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.55, 0)
+operation = 2
+size = Vector3(1.1, 0.9, 4.2)
+
+[node name="HoverIsland" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.5, 0.5, -37.5)
+use_collision = true
+size = Vector3(5, 1, 5)
+material = SubResource("Mat_purple")
+
+[node name="SkyPlatform" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, -52)
+use_collision = true
+size = Vector3(6, 1, 6)
+material = SubResource("Mat_mint")
+
+[node name="FlagPole" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 9.5, -54)
+use_collision = true
+radius = 0.08
+height = 3.0
+material = SubResource("Mat_path")
+
+[node name="Flag" type="CSGBox3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.65, 10.6, -54)
+size = Vector3(1.2, 0.8, 0.06)
+material = SubResource("Mat_flag")
+
+[node name="Tree1" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.8, 3)
+use_collision = true
+radius = 0.25
+height = 1.6
+material = SubResource("Mat_trunk")
+
+[node name="Leaves" type="CSGSphere3D" parent="Geometry/Tree1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+radius = 1.1
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_leaves")
+
+[node name="Tree2" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.8, -2)
+use_collision = true
+radius = 0.25
+height = 1.6
+material = SubResource("Mat_trunk")
+
+[node name="Leaves" type="CSGSphere3D" parent="Geometry/Tree2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+radius = 1.3
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_leaves")
+
+[node name="Tree3" type="CSGCylinder3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.8, -5)
+use_collision = true
+radius = 0.25
+height = 1.6
+material = SubResource("Mat_trunk")
+
+[node name="Leaves" type="CSGSphere3D" parent="Geometry/Tree3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+radius = 0.95
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_leaves")
+
+[node name="Clouds" type="Node3D" parent="."]
+
+[node name="Cloud1" type="CSGSphere3D" parent="Clouds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 9, -20)
+radius = 1.6
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_cloud")
+
+[node name="Puff1" type="CSGSphere3D" parent="Clouds/Cloud1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, -0.3, 0)
+radius = 1.1
+radial_segments = 16
+rings = 10
+
+[node name="Puff2" type="CSGSphere3D" parent="Clouds/Cloud1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, -0.4, 0.2)
+radius = 1.0
+radial_segments = 16
+rings = 10
+
+[node name="Cloud2" type="CSGSphere3D" parent="Clouds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 12, -10)
+radius = 2.0
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_cloud")
+
+[node name="Puff1" type="CSGSphere3D" parent="Clouds/Cloud2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, -0.4, 0)
+radius = 1.3
+radial_segments = 16
+rings = 10
+
+[node name="Puff2" type="CSGSphere3D" parent="Clouds/Cloud2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.7, -0.5, 0.3)
+radius = 1.2
+radial_segments = 16
+rings = 10
+
+[node name="Cloud3" type="CSGSphere3D" parent="Clouds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 14, -60)
+radius = 2.2
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_cloud")
+
+[node name="Puff1" type="CSGSphere3D" parent="Clouds/Cloud3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, -0.5, 0)
+radius = 1.4
+radial_segments = 16
+rings = 10
+
+[node name="BouncePad" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -43.5)
+script = ExtResource("3_pad")
+
+[node name="Gears" type="Node3D" parent="."]
+
+[node name="Gear1" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -11)
+script = ExtResource("2_gear")
+
+[node name="Gear2" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, -19)
+script = ExtResource("2_gear")
+
+[node name="Gear3" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 1.6, -29.5)
+script = ExtResource("2_gear")
+
+[node name="Gear4" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, -33)
+script = ExtResource("2_gear")
+
+[node name="Gear5" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 3.9, -42)
+script = ExtResource("2_gear")
+
+[node name="Gear6" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 1.45, -42)
+script = ExtResource("2_gear")
+
+[node name="Gear7" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.5, 2, -36.5)
+script = ExtResource("2_gear")
+
+[node name="Gear8" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.5, 2, -38.5)
+script = ExtResource("2_gear")
+
+[node name="Gear9" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.5, -46)
+script = ExtResource("2_gear")
+
+[node name="Gear10" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 9, -52)
+script = ExtResource("2_gear")
+
+[node name="Hints" type="Node3D" parent="."]
+
+[node name="LedgeHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 2, -38.5)
+script = ExtResource("4_hint")
+text = "That ledge is high! As the Boy, jump and jump again in the air to double-jump."
+size = Vector3(4, 3, 3)
+
+[node name="TunnelHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 2, -38.8)
+script = ExtResource("4_hint")
+text = "Only Bud is small enough to fit in there! Swap to Bud."
+size = Vector3(3, 3, 1.6)
+
+[node name="HoverHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 2, -36.5)
+script = ExtResource("4_hint")
+text = "Too far to jump! As Bud, HOLD jump in the air to hover across."
+size = Vector3(1.2, 3, 3)
+
+[node name="PadHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -41)
+script = ExtResource("4_hint")
+text = "Boing! Step on the pad to fly up to the flag."
+size = Vector3(2.5, 3, 2)
+once = true
