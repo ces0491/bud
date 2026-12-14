@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="Bud"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/character_creator.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
 [autoload]
 
 GameInput="*res://scripts/autoload/game_input.gd"
+PlayerProfile="*res://scripts/autoload/player_profile.gd"
 
 [display]
 
@@ -40,3 +41,10 @@ common/physics_interpolation=true
 
 renderer/rendering_method="mobile"
 anti_aliasing/quality/msaa_3d=2
+
+[xogot]
+
+project/editorState=[]
+project/shaderEditorState=[]
+project/breakpoints={}
+project/disabled_breakpoints={}

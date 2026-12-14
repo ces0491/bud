@@ -1,0 +1,103 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/character_creator.gd" id="1_creator"]
+[ext_resource type="Shader" path="res://shaders/toon.gdshader" id="2_toon"]
+[ext_resource type="PackedScene" path="res://scenes/characters/boy.tscn" id="3_boy"]
+[ext_resource type="PackedScene" path="res://scenes/characters/bud.tscn" id="4_bud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.45, 0.65, 1, 1)
+sky_horizon_color = Color(0.9, 0.85, 1, 1)
+ground_bottom_color = Color(0.75, 0.7, 1, 1)
+ground_horizon_color = Color(0.9, 0.85, 1, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 3
+ambient_light_energy = 0.6
+
+[sub_resource type="ShaderMaterial" id="Mat_stage"]
+render_priority = 0
+shader = ExtResource("2_toon")
+shader_parameter/albedo = Color(1, 0.65, 0.78, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_trim"]
+render_priority = 0
+shader = ExtResource("2_toon")
+shader_parameter/albedo = Color(1, 0.88, 0.45, 1)
+
+[sub_resource type="ShaderMaterial" id="Mat_cloud"]
+render_priority = 0
+shader = ExtResource("2_toon")
+shader_parameter/albedo = Color(1, 1, 1, 1)
+shader_parameter/shade_tint = Color(0.8, 0.82, 1, 1)
+shader_parameter/rim_strength = 0.4
+shader_parameter/emission_strength = 0.15
+
+[node name="CharacterCreator" type="Node3D"]
+script = ExtResource("1_creator")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.383, 0.3214, 0, 0.6428, 0.766, -0.5, -0.6634, 0.5567, 0, 8, 0)
+light_color = Color(1, 0.97, 0.9, 1)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.9903, 0.1392, 0, -0.1392, 0.9903, 0.25, 1.25, 3.6)
+fov = 40.0
+current = true
+
+[node name="Stage" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, -0.2, 0)
+use_collision = true
+radius = 1.8
+height = 0.4
+sides = 40
+material = SubResource("Mat_stage")
+
+[node name="Trim" type="CSGCylinder3D" parent="Stage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.2, 0)
+radius = 1.95
+height = 0.15
+sides = 40
+material = SubResource("Mat_trim")
+
+[node name="Cloud1" type="CSGSphere3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 2.5, -8)
+radius = 1.4
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_cloud")
+
+[node name="Puff" type="CSGSphere3D" parent="Cloud1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, -0.3, 0)
+radius = 1.0
+radial_segments = 16
+rings = 10
+
+[node name="Cloud2" type="CSGSphere3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 3.5, -10)
+radius = 1.8
+radial_segments = 16
+rings = 10
+material = SubResource("Mat_cloud")
+
+[node name="Puff" type="CSGSphere3D" parent="Cloud2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, -0.4, 0.2)
+radius = 1.2
+radial_segments = 16
+rings = 10
+
+[node name="Boy" parent="." instance=ExtResource("3_boy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.05, 0)
+
+[node name="Bud" parent="." instance=ExtResource("4_bud")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 0.05, 0.35)

@@ -100,6 +100,15 @@ func set_player_controlled(value: bool) -> void:
 	_ai_stuck = 0.0
 
 
+func set_facing(yaw: float) -> void:
+	_yaw = yaw
+
+
+## Quick squash-and-stretch, e.g. when the look changes.
+func pop() -> void:
+	_squash = Vector3(1.2, 0.8, 1.2)
+
+
 func get_facing_direction() -> Vector3:
 	return Vector3(sin(_yaw), 0.0, cos(_yaw))
 

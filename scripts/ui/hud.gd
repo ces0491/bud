@@ -2,6 +2,8 @@ class_name GameHUD
 extends CanvasLayer
 ## Shows who you're playing as, the gear count, and pop-up hints.
 
+signal change_look_pressed
+
 var _who: Label
 var _gears: Label
 var _hint: Label
@@ -21,6 +23,22 @@ func _ready() -> void:
 	_who = _make_label(34)
 	_who.position = Vector2(28, 20)
 
+	var look_button := Button.new()
+	look_button.text = "Change look"
+	look_button.position = Vector2(28, 76)
+	look_button.focus_mode = Control.FOCUS_NONE
+	look_button.add_theme_font_override("font", _font)
+	look_button.add_theme_font_size_override("font_size", 22)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.6, 0.45, 1.0, 0.85)
+	sb.set_corner_radius_all(18)
+	sb.set_content_margin_all(10)
+	look_button.add_theme_stylebox_override("normal", sb)
+	look_button.add_theme_stylebox_override("hover", sb)
+	look_button.add_theme_stylebox_override("pressed", sb)
+	look_button.pressed.connect(change_look_pressed.emit)
+	add_child(look_button)
+
 	_gears = _make_label(34)
 	_gears.anchor_left = 1.0
 	_gears.anchor_right = 1.0
@@ -32,7 +50,7 @@ func _ready() -> void:
 	_hint = _make_label(28)
 	_hint.anchor_left = 0.1
 	_hint.anchor_right = 0.9
-	_hint.offset_top = 80
+	_hint.offset_top = 130
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.modulate.a = 0.0

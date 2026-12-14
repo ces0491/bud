@@ -10,6 +10,7 @@ func _enter_tree() -> void:
 	_add("move_back", [_key(KEY_S), _key(KEY_DOWN), _axis(JOY_AXIS_LEFT_Y, 1.0)])
 	_add("jump", [_key(KEY_SPACE), _button(JOY_BUTTON_A)])
 	_add("switch_character", [_key(KEY_TAB), _key(KEY_C), _button(JOY_BUTTON_Y), _button(JOY_BUTTON_RIGHT_SHOULDER)])
+	_add("menu", [_key(KEY_ESCAPE), _button(JOY_BUTTON_START)])
 	_add("camera_left", [_key(KEY_Q), _axis(JOY_AXIS_RIGHT_X, -1.0)])
 	_add("camera_right", [_key(KEY_E), _axis(JOY_AXIS_RIGHT_X, 1.0)])
 	_add("camera_up", [_key(KEY_R), _axis(JOY_AXIS_RIGHT_Y, -1.0)])

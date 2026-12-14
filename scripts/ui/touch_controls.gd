@@ -55,7 +55,7 @@ func _input(event: InputEvent) -> void:
 				_switch_index = touch.index
 				Input.action_press("switch_character")
 				_consume()
-			elif _joy_index == -1 and touch.position.x < size.x * 0.45:
+			elif _joy_index == -1 and touch.position.x < size.x * 0.45 and touch.position.y > size.y * 0.25:
 				_joy_index = touch.index
 				_joy_center = touch.position
 				_joy_knob = touch.position

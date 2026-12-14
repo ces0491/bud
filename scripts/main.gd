@@ -11,7 +11,17 @@ var gears := 0
 var total_gears := 0
 
 
+const CREATOR_SCENE := "res://scenes/character_creator.tscn"
+
+
 func _ready() -> void:
+	# Dress the hero the way the player designed him.
+	(boy as Boy).apply_appearance(PlayerProfile.appearance)
+	boy.display_name = PlayerProfile.display_name()
+	(bud as Bud).accent_color = PlayerProfile.bud_color
+	bud.rebuild_visual()
+	hud.change_look_pressed.connect(_open_creator)
+
 	boy.partner = bud
 	bud.partner = boy
 	camera_rig.target = boy
@@ -32,6 +42,12 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("switch_character"):
 		_set_active(bud if active == boy else boy, true)
+	if Input.is_action_just_pressed("menu"):
+		_open_creator()
+
+
+func _open_creator() -> void:
+	get_tree().change_scene_to_file(CREATOR_SCENE)
 
 
 func _set_active(character: PlayableCharacter, announce: bool) -> void:
