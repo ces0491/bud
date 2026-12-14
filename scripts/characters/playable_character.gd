@@ -75,6 +75,7 @@ var _ai_jump_held := false
 var _ai_hold_timer := 0.0
 var _ai_cooldown := 0.0
 var _ai_stuck := 0.0
+var _ai_wait := 0.0
 
 var _blob: MeshInstance3D
 var _step_timer := 0.0
@@ -110,6 +111,7 @@ func set_player_controlled(value: bool) -> void:
 	player_controlled = value
 	_ai_move = Vector3.ZERO
 	_ai_stuck = 0.0
+	_ai_wait = 0.0
 
 
 func set_facing(yaw: float) -> void:
@@ -232,7 +234,7 @@ func _physics_process(delta: float) -> void:
 	_was_hovering = is_hovering
 	_update_blob_shadow()
 
-	if now_on_floor:
+	if now_on_floor and get_platform_velocity().length() < 0.05:
 		_safe_timer += delta
 		if _safe_timer > 0.35:
 			_safe_position = global_position
@@ -331,15 +333,30 @@ func _update_visual(delta: float, horizontal_speed: float) -> void:
 
 
 func _respawn() -> void:
-	if not player_controlled and partner != null:
-		_teleport_to_partner()
-		return
 	global_position = _safe_position + Vector3.UP * 0.5
 	velocity = Vector3.ZERO
 	_squash = Vector3.ONE * 0.2
 	reset_physics_interpolation()
 	Fx.dust(self, global_position, 10, true)
 	_sfx("pop")
+	if not player_controlled:
+		# Don't keep leaping after the partner into the same hole.
+		_start_waiting()
+
+
+## Teleport to a spot and treat it as safe ground (used for level spawns).
+func place_at(pos: Vector3) -> void:
+	global_position = pos
+	_safe_position = pos
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+
+
+func _start_waiting() -> void:
+	_ai_stuck = 0.0
+	_ai_wait = 4.0
+	if partner != null and partner.player_controlled:
+		get_tree().call_group("hud", "show_waiting", display_name)
 
 
 # --- Follow AI -------------------------------------------------------------
@@ -357,8 +374,18 @@ func _update_follow_ai(delta: float) -> void:
 	var to := partner.global_position - global_position
 	var flat := Vector3(to.x, 0.0, to.z)
 	var dist := flat.length()
+
+	# Waiting: the partner couldn't follow (gate, high wall, gap). Stay put
+	# until the leader comes back, then try again after a moment.
+	if _ai_wait > 0.0:
+		_ai_wait -= delta
+		if dist < follow_distance * 2.0 and absf(to.y) < 1.5:
+			_ai_wait = 0.0
+		else:
+			_ai_jump_held = false
+			return
 	if to.length() > teleport_distance:
-		_teleport_to_partner()
+		_ai_jump_held = false
 		return
 
 	if dist > follow_distance:
@@ -395,8 +422,8 @@ func _update_follow_ai(delta: float) -> void:
 		_ai_stuck += delta
 	else:
 		_ai_stuck = 0.0
-	if _ai_stuck > 2.5 and partner.is_on_floor():
-		_teleport_to_partner()
+	if _ai_stuck > 2.5:
+		_start_waiting()
 
 
 func _ground_ahead(dir: Vector3, distance: float) -> bool:
@@ -416,6 +443,8 @@ func _teleport_to_partner() -> void:
 	_yaw = partner._yaw
 	_squash = Vector3.ONE * 0.15
 	_ai_stuck = 0.0
+	_ai_wait = 0.0
+	_safe_position = global_position
 	reset_physics_interpolation()
 	Fx.dust(self, global_position, 8, true)
 	_sfx("pop")

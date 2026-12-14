@@ -6,6 +6,8 @@ extends CanvasLayer
 signal change_look_pressed
 signal play_again_pressed
 signal title_pressed
+signal levels_pressed
+signal next_level_pressed
 
 var _who: Label
 var _gears: Label
@@ -16,6 +18,20 @@ var _pause_layer: Control
 var _intro_layer: Control
 var _intro_done: Callable
 var _complete := false
+var _waiting_cooldown := 0.0
+
+
+func _process(delta: float) -> void:
+	_waiting_cooldown = maxf(_waiting_cooldown - delta, 0.0)
+
+
+## Called (via the "hud" group) when the partner can't follow.
+func show_waiting(character_name: String) -> void:
+	if _waiting_cooldown > 0.0 or _complete:
+		return
+	_waiting_cooldown = 25.0
+	var key := "SWAP" if DisplayServer.is_touchscreen_available() else "Tab / Y"
+	show_hint("%s can't follow you here, so they'll wait. Press %s to go and fetch them!" % [character_name, key], 4.5)
 
 
 func _enter_tree() -> void:
@@ -188,7 +204,7 @@ func _close_pause() -> void:
 
 # --- Story intro -------------------------------------------------------------------
 
-func show_intro(on_done: Callable) -> void:
+func show_intro(title: String, story_text: String, tip_text: String, on_done: Callable) -> void:
 	_intro_done = on_done
 	get_tree().paused = true
 	_set_touch_visible(false)
@@ -198,17 +214,16 @@ func show_intro(on_done: Callable) -> void:
 	var card: PanelContainer = parts[1]
 	var col: VBoxContainer = parts[2]
 	card.custom_minimum_size.x = 640
-	col.add_child(UiStyle.label("Toy Sky Island", 50, UiStyle.PURPLE))
-	var story := UiStyle.label(
-			"Oh no! A big gust of wind blew Bud's shiny gears all over the floating islands.\n\n"
-			+ "Team up with Bud to find them all and reach the flag at the very top!", 26)
+	col.add_child(UiStyle.label(title, 50, UiStyle.PURPLE))
+	var story := UiStyle.label(story_text, 26)
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size.x = 560
 	col.add_child(story)
-	var tip := UiStyle.label("The Boy can double-jump.  Bud can hover, sniff and squeeze through tiny gaps.", 22, Color(0.5, 0.42, 0.7))
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.custom_minimum_size.x = 560
-	col.add_child(tip)
+	if not tip_text.is_empty():
+		var tip := UiStyle.label(tip_text, 22, Color(0.5, 0.42, 0.7))
+		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tip.custom_minimum_size.x = 560
+		col.add_child(tip)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(row)
@@ -230,7 +245,7 @@ func _close_intro() -> void:
 
 # --- Level complete ---------------------------------------------------------------
 
-func show_level_complete(gear_count: int, total: int) -> void:
+func show_level_complete(gear_count: int, total: int, stars: int, next_level_name: String = "") -> void:
 	_complete = true
 	_set_touch_visible(false)
 	_pause_button.visible = false
@@ -242,8 +257,6 @@ func show_level_complete(gear_count: int, total: int) -> void:
 	var col: VBoxContainer = parts[2]
 
 	col.add_child(UiStyle.label("Level Complete!", 52, UiStyle.PURPLE))
-	var ratio := float(gear_count) / maxf(total, 1)
-	var stars := 3 if ratio >= 1.0 else (2 if ratio >= 0.6 else 1)
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 12)
@@ -262,8 +275,15 @@ func show_level_complete(gear_count: int, total: int) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
-	row.add_child(UiStyle.button("Play again", UiStyle.SUNNY, UiStyle.INK, play_again_pressed.emit))
-	row.add_child(UiStyle.button("Change look", UiStyle.PURPLE, Color.WHITE, change_look_pressed.emit))
+	if not next_level_name.is_empty():
+		row.add_child(UiStyle.button("Next level", UiStyle.SUNNY, UiStyle.INK, next_level_pressed.emit))
+		row.add_child(UiStyle.button("Play again", UiStyle.MINT, UiStyle.INK, play_again_pressed.emit, Vector2(200, 72)))
+	else:
+		row.add_child(UiStyle.button("Play again", UiStyle.SUNNY, UiStyle.INK, play_again_pressed.emit))
+	row.add_child(UiStyle.button("Levels", UiStyle.PURPLE, Color.WHITE, levels_pressed.emit, Vector2(180, 72)))
+	if not next_level_name.is_empty():
+		var unlocked := UiStyle.label("Up next: %s!" % next_level_name, 22, Color(0.5, 0.42, 0.7))
+		col.add_child(unlocked)
 
 	var tw := UiStyle.pop_in(card, shade)
 	for i in star_labels.size():

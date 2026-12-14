@@ -4,8 +4,10 @@ extends Area3D
 ## activate() on every node in `targets`. Stays pressed once activated.
 
 enum Who { BUD, BOY, ANYONE }
+enum Icon { PAW, STAR }
 
 @export var who: Who = Who.BUD
+@export var icon: Icon = Icon.PAW
 @export var targets: Array[NodePath] = []
 @export var color := Color(0.3, 0.95, 1.0)
 
@@ -36,6 +38,14 @@ func _ready() -> void:
 	_glow = Toon.make(color, 0.3, 0.3, 0.8)
 	_mesh(_button, Toon.rounded_cylinder(0.7, 0.14, 0.06), _glow, Vector3.ZERO)
 	var paw := Toon.make(Color(1, 1, 1), 0.2, 0.2, 0.6)
+	if icon == Icon.STAR:
+		var star := MeshInstance3D.new()
+		star.mesh = Toon.star(0.34, 0.15, 0.06)
+		star.material_override = paw
+		star.position.y = 0.08
+		star.rotation.x = -PI / 2
+		_button.add_child(star)
+		return
 	_mesh(_button, Toon.sphere(0.2), paw, Vector3(0, 0.07, -0.06), Vector3(1.0, 0.25, 0.85))
 	for toe: Vector3 in [Vector3(-0.21, 0.07, 0.14), Vector3(-0.08, 0.07, 0.25), Vector3(0.08, 0.07, 0.25), Vector3(0.21, 0.07, 0.14)]:
 		_mesh(_button, Toon.sphere(0.075), paw, toe, Vector3(1.0, 0.3, 1.0))

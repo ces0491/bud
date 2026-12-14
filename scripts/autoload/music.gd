@@ -104,6 +104,8 @@ func _generate_all() -> void:
 	_on_track_ready.call_deferred("menu", menu)
 	var level := _compose(true)
 	_on_track_ready.call_deferred("level", level)
+	var workshop := _compose(true, 2, 124.0, [1, 3, 2, 3, 1, 3, 2, 1])
+	_on_track_ready.call_deferred("workshop", workshop)
 
 
 func _on_track_ready(track: String, stream: AudioStreamWAV) -> void:
@@ -114,8 +116,12 @@ func _on_track_ready(track: String, stream: AudioStreamWAV) -> void:
 
 # --- Composition -----------------------------------------------------------------
 
-func _compose(full_band: bool) -> AudioStreamWAV:
-	var beat := 60.0 / BPM
+var _transpose := 0
+
+
+func _compose(full_band: bool, transpose: int = 0, bpm: float = BPM, arp: Array = ARP_PATTERN) -> AudioStreamWAV:
+	_transpose = transpose
+	var beat := 60.0 / bpm
 	var n := int(PROGRESSION.size() * 4 * beat * RATE)
 	var buf := PackedFloat32Array()
 	buf.resize(n)
@@ -133,7 +139,7 @@ func _compose(full_band: bool) -> AudioStreamWAV:
 		_bass(buf, t0 + 2.0 * beat, 0.9 * beat, _hz(root), 0.2)
 		_bass(buf, t0 + 3.0 * beat, 0.9 * beat, _hz(root + 7), 0.16)
 		for e in 8:
-			var note: int = chord[ARP_PATTERN[e]] + 12
+			var note: int = chord[arp[e]] + 12
 			var vol := 0.08 if e % 2 == 0 else 0.055
 			if not full_band:
 				vol *= 0.8
@@ -173,7 +179,7 @@ func _compose(full_band: bool) -> AudioStreamWAV:
 
 
 func _hz(midi: int) -> float:
-	return 440.0 * pow(2.0, (midi - 69) / 12.0)
+	return 440.0 * pow(2.0, (midi + _transpose - 69) / 12.0)
 
 
 # Each voice adds into the buffer, wrapping at the end so the loop is seamless.
