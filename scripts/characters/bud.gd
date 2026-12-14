@@ -32,6 +32,73 @@ var _idle_time := 0.0
 var _look_timer := 1.0
 var _look_target := Vector2.ZERO  # x = yaw, y = tilt
 var _ear_twitch := 0.0
+var _sniff_left := 0.0
+var _sniff_cooldown := 0.0
+var _auto_sniff_timer := 0.0
+
+const SNIFF_RADIUS := 8.0
+const AUTO_SNIFF_RADIUS := 3.5
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	_sniff_cooldown = maxf(_sniff_cooldown - delta, 0.0)
+	if frozen:
+		return
+	if player_controlled:
+		if Input.is_action_just_pressed("ability"):
+			sniff()
+	else:
+		# Following along, Bud's nose finds hidden gears all by itself.
+		_auto_sniff_timer -= delta
+		if _auto_sniff_timer <= 0.0:
+			_auto_sniff_timer = 0.4
+			for gear: Node3D in get_tree().get_nodes_in_group("hidden_gears"):
+				if global_position.distance_to(gear.global_position) <= AUTO_SNIFF_RADIUS:
+					_sniff_left = 0.7
+					gear.call("reveal")
+					emote_happy(1.5)
+					Sfx.play("bark", 1.0, 0.0, 0.08)
+					get_tree().call_group("hud", "show_hint", "Bud sniffed out a hidden gear!", 2.5)
+
+
+## Big sniff wave: reveals hidden gears nearby, or shows a sparkly trail
+## pointing toward the closest one.
+func sniff() -> void:
+	if _sniff_cooldown > 0.0:
+		return
+	_sniff_cooldown = 1.0
+	_sniff_left = 0.8
+	Sfx.play("sniff", 1.0)
+	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, eye_color, SNIFF_RADIUS * 2.0)
+	var found := false
+	var nearest: Node3D = null
+	var nearest_dist := INF
+	for gear: Node3D in get_tree().get_nodes_in_group("hidden_gears"):
+		var d := global_position.distance_to(gear.global_position)
+		if d <= SNIFF_RADIUS:
+			gear.call("reveal")
+			found = true
+		elif d < nearest_dist:
+			nearest_dist = d
+			nearest = gear
+	if found:
+		emote_happy(1.5)
+		Sfx.play("bark", 1.0, 0.0, 0.08)
+	elif nearest != null and nearest_dist < 35.0:
+		_sparkle_trail(nearest.global_position)
+		get_tree().call_group("hud", "show_hint", "Bud smells something that way! Follow the sparkles.", 2.5)
+	else:
+		get_tree().call_group("hud", "show_hint", "Bud can't smell any hidden gears around here.", 2.5)
+
+
+func _sparkle_trail(target: Vector3) -> void:
+	var start := global_position + Vector3.UP * 0.4
+	var dir := target - start
+	var steps := mini(int(dir.length() / 1.5), 10)
+	for i in range(1, steps + 1):
+		var p := start + dir.normalized() * 1.5 * i
+		get_tree().create_timer(0.08 * i).timeout.connect(func() -> void: Fx.sparkle(self, p, eye_color, 5))
 
 
 ## Bud's screen shows happy ^ ^ eyes for a moment.
@@ -244,6 +311,9 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 	_head_look.rotation.z = lerpf(_head_look.rotation.z, _look_target.y, kl)
 
 	var look := -0.15 if velocity.y > 2.0 else sin(anim_time * 2.0) * 0.05
+	_sniff_left = maxf(_sniff_left - delta, 0.0)
+	if _sniff_left > 0.0:
+		look = 0.45 + sin(anim_time * 40.0) * 0.06
 	_head.rotation.x = lerpf(_head.rotation.x, look, k)
 
 	# Ears.

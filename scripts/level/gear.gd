@@ -3,13 +3,20 @@ extends Area3D
 
 signal collected(by: Node3D)
 
+## Hidden gears are invisible until Bud sniffs them out.
+@export var hidden := false
+
 var _root: Node3D
 var _time := 0.0
 var _taken := false
+var _concealed := false
+var _twinkle := 0.0
 
 
 func _enter_tree() -> void:
 	add_to_group("gears")
+	if hidden and not _taken:
+		add_to_group("hidden_gears")
 
 
 func _ready() -> void:
@@ -50,6 +57,31 @@ func _ready() -> void:
 	gear.add_child(hub)
 
 	body_entered.connect(_on_body_entered)
+	if hidden:
+		_concealed = true
+		_root.visible = false
+		monitoring = false
+
+
+## Pops a hidden gear into view. Called by Bud's sniff.
+func reveal() -> void:
+	if not _concealed:
+		return
+	_concealed = false
+	remove_from_group("hidden_gears")
+	_root.visible = true
+	_root.scale = Vector3.ZERO
+	set_deferred("monitoring", true)
+	var tw := create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(_root, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	Fx.sparkle(self, global_position, Color(0.4, 0.95, 1.0), 24)
+	Fx.ring_pop(self, global_position, Color(1.0, 0.9, 0.5), 2.0)
+	Sfx.play("reveal", 1.0, 0.0, 0.0)
+
+
+func is_concealed() -> bool:
+	return _concealed
 
 
 func _physics_process(delta: float) -> void:
@@ -58,10 +90,16 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	_root.rotation.y += 2.5 * delta
 	_root.position.y = sin(_time * 2.5) * 0.12
+	if _concealed:
+		# A faint twinkle hints that something is hiding here.
+		_twinkle -= delta
+		if _twinkle <= 0.0:
+			_twinkle = randf_range(2.5, 4.0)
+			Fx.sparkle(self, global_position, Color(1, 1, 1), 3)
 
 
 func _on_body_entered(body: Node3D) -> void:
-	if _taken or not body is PlayableCharacter:
+	if _taken or _concealed or not body is PlayableCharacter:
 		return
 	_taken = true
 	collected.emit(body)

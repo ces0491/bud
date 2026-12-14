@@ -10,6 +10,7 @@ var active: PlayableCharacter
 var gears := 0
 var total_gears := 0
 var level_complete := false
+var _told_about_sniff := false
 
 
 const CREATOR_SCENE := "res://scenes/character_creator.tscn"
@@ -63,6 +64,13 @@ func _set_active(character: PlayableCharacter, announce: bool) -> void:
 	bud.set_player_controlled(character == bud)
 	camera_rig.target = character
 	hud.set_active_character(character.display_name, character.hud_color)
+	var touch := hud.get_node_or_null("TouchControls")
+	if touch:
+		touch.call("set_ability", "SNIFF" if character == bud else "")
+	if announce and character == bud and not _told_about_sniff:
+		_told_about_sniff = true
+		var key := "SNIFF" if DisplayServer.is_touchscreen_available() else "X / Shift / gamepad X"
+		hud.show_hint("You're Bud! Press %s to sniff out hidden gears. Bud's paw also works special switches." % key, 5.0)
 	if announce:
 		character.celebrate()
 		Fx.sparkle(character, character.global_position + Vector3.UP * 0.6, character.hud_color, 16)

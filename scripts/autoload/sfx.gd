@@ -30,6 +30,9 @@ func _ready() -> void:
 			[0.08, 0.08, 0.08, 0.14, 0.08, 0.45], 0.36)
 	_streams["fanfare"] = _notes([523.25, 659.25, 783.99, 1046.5, 0.0, 783.99, 1046.5, 1318.5, 1568.0],
 			[0.12, 0.12, 0.12, 0.3, 0.06, 0.12, 0.12, 0.12, 0.8], 0.42)
+	_streams["switch"] = _notes([783.99, 1046.5, 1318.5], [0.08, 0.08, 0.3], 0.38)
+	_streams["reveal"] = _notes([1318.5, 1568.0, 2093.0, 2637.0], [0.05, 0.05, 0.05, 0.3], 0.3)
+	_streams["sniff"] = _sniff()
 
 
 func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0, variation: float = 0.05) -> void:
@@ -139,6 +142,22 @@ func _whoosh() -> AudioStreamWAV:
 		var k := 0.05 + 0.25 * sin(PI * t / duration)
 		y += (randf_range(-1.0, 1.0) - y) * k
 		s[i] = y * sin(PI * t / duration) * 0.5
+	return _to_wav(s)
+
+
+func _sniff() -> AudioStreamWAV:
+	# Two quick robot-pup snuffles.
+	var s := PackedFloat32Array()
+	var y := 0.0
+	for burst in 2:
+		var duration := 0.09
+		for i in int(duration * RATE):
+			var t := float(i) / RATE
+			y += (randf_range(-1.0, 1.0) - y) * 0.35
+			var e := sin(PI * t / duration)
+			s.append(y * e * 0.5 + sin(TAU * 260.0 * t) * e * 0.08)
+		for i in int(0.05 * RATE):
+			s.append(0.0)
 	return _to_wav(s)
 
 

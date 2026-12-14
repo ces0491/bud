@@ -11,6 +11,22 @@ var _joy_center := Vector2.ZERO
 var _joy_knob := Vector2.ZERO
 var _jump_index := -1
 var _switch_index := -1
+var _ability_index := -1
+var _ability_label := ""
+
+
+## Shows a context ability button (e.g. "SNIFF" for Bud). Empty hides it.
+func set_ability(label: String) -> void:
+	_ability_label = label
+	if label.is_empty() and _ability_index != -1:
+		_ability_index = -1
+		Input.action_release("ability")
+	queue_redraw()
+
+
+func _ability_center() -> Vector2:
+	var s := _ui_scale()
+	return Vector2(size.x - 130.0 * s, size.y - 310.0 * s)
 
 
 func _ready() -> void:
@@ -55,6 +71,10 @@ func _input(event: InputEvent) -> void:
 				_switch_index = touch.index
 				Input.action_press("switch_character")
 				_consume()
+			elif not _ability_label.is_empty() and _ability_index == -1 and touch.position.distance_to(_ability_center()) <= _switch_radius() * 1.25:
+				_ability_index = touch.index
+				Input.action_press("ability")
+				_consume()
 			elif _joy_index == -1 and touch.position.x < size.x * 0.45 and touch.position.y > size.y * 0.25:
 				_joy_index = touch.index
 				_joy_center = touch.position
@@ -68,6 +88,10 @@ func _input(event: InputEvent) -> void:
 			elif touch.index == _switch_index:
 				_switch_index = -1
 				Input.action_release("switch_character")
+				_consume()
+			elif touch.index == _ability_index:
+				_ability_index = -1
+				Input.action_release("ability")
 				_consume()
 			elif touch.index == _joy_index:
 				_joy_index = -1
@@ -87,7 +111,7 @@ func _input(event: InputEvent) -> void:
 			_set_move(offset / r)
 			_consume()
 			queue_redraw()
-		elif drag.index == _jump_index or drag.index == _switch_index:
+		elif drag.index == _jump_index or drag.index == _switch_index or drag.index == _ability_index:
 			_consume()
 
 
@@ -122,6 +146,8 @@ func _draw() -> void:
 
 	_draw_button(_jump_center(), _jump_radius(), "JUMP", _jump_index != -1, Color(1.0, 0.5, 0.7))
 	_draw_button(_switch_center(), _switch_radius(), "SWAP", _switch_index != -1, Color(0.5, 0.8, 1.0))
+	if not _ability_label.is_empty():
+		_draw_button(_ability_center(), _switch_radius(), _ability_label, _ability_index != -1, Color(0.35, 0.95, 0.85))
 
 
 func _draw_button(c: Vector2, r: float, label: String, pressed: bool, color: Color) -> void:
