@@ -4,7 +4,7 @@ extends PlayableCharacter
 ## "Amazing Mechanical Mutt". Patched together from carnival scrap: a lunchbox
 ## body, an old TV for a head, a radar-dish ear, a spring for one back leg and
 ## a frayed cable for a tail. Small and quick, he fits through tiny gaps,
-## hovers on two soup-can jets while Jump is held, and sniffs out hidden gears.
+## hovers on two soup-can jets while Jump is held, and scans for hidden gears.
 
 const PAINT := Color(0.72, 0.2, 0.17)
 const CREAM := Color(0.93, 0.86, 0.7)
@@ -21,8 +21,8 @@ const SCREEN_GLOW := Color(0.35, 0.95, 1.0)
 const SCREEN_SIZE := Vector2(0.24, 0.18)
 const MODEL := preload("res://models/bud.glb")
 
-const SNIFF_RADIUS := 8.0
-const AUTO_SNIFF_RADIUS := 3.5
+const SCAN_RADIUS := 8.0
+const AUTO_SCAN_RADIUS := 3.5
 const FIDGETS: Array[String] = ["scratch", "chase", "glitch"]
 
 var _rig: ModelRig
@@ -61,50 +61,50 @@ var _fidget_time := 0.0
 var _fidget_timer := 4.0
 var _spark_timer := 0.0
 var _action_seen := ""
-var _sniff_cooldown := 0.0
-var _auto_sniff_timer := 0.0
+var _scan_cooldown := 0.0
+var _auto_scan_timer := 0.0
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	_sniff_cooldown = maxf(_sniff_cooldown - delta, 0.0)
+	_scan_cooldown = maxf(_scan_cooldown - delta, 0.0)
 	if frozen or puppet:
 		return
 	if player_controlled:
 		if Input.is_action_just_pressed("ability"):
-			sniff()
+			scan()
 	else:
-		# Following along, Bud's nose finds hidden gears all by itself.
-		_auto_sniff_timer -= delta
-		if _auto_sniff_timer <= 0.0:
-			_auto_sniff_timer = 0.4
+		# Following along, Bud's dish picks up hidden gears by itself.
+		_auto_scan_timer -= delta
+		if _auto_scan_timer <= 0.0:
+			_auto_scan_timer = 0.4
 			for gear: Node3D in get_tree().get_nodes_in_group("hidden_gears"):
-				if global_position.distance_to(gear.global_position) <= AUTO_SNIFF_RADIUS:
+				if global_position.distance_to(gear.global_position) <= AUTO_SCAN_RADIUS:
 					gear.call("reveal")
 					emote_happy(1.5)
 					Sfx.play("bark", 1.0, 0.0, 0.08)
-					get_tree().call_group("hud", "show_hint", "Bud sniffed out a hidden gear!", 2.5)
+					get_tree().call_group("hud", "show_hint", "Bud picked up a hidden gear.", 2.5)
 
 
 func signature() -> void:
-	sniff()
+	scan()
 
 
-## Big sniff wave: reveals hidden gears nearby, or shows a sparkly trail
+## Radar sweep: reveals hidden gears nearby, or shows a trail of sparks
 ## pointing toward the closest one.
-func sniff() -> void:
-	if _sniff_cooldown > 0.0:
+func scan() -> void:
+	if _scan_cooldown > 0.0:
 		return
-	_sniff_cooldown = 1.0
+	_scan_cooldown = 1.0
 	play_action("signature", 1.2)
-	Sfx.play("sniff", 1.0)
-	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, SCREEN_GLOW, SNIFF_RADIUS * 2.0)
+	Sfx.play("scan", 1.0)
+	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, SCREEN_GLOW, SCAN_RADIUS * 2.0)
 	var found := false
 	var nearest: Node3D = null
 	var nearest_dist := INF
 	for gear: Node3D in get_tree().get_nodes_in_group("hidden_gears"):
 		var d := global_position.distance_to(gear.global_position)
-		if d <= SNIFF_RADIUS:
+		if d <= SCAN_RADIUS:
 			gear.call("reveal")
 			found = true
 		elif d < nearest_dist:
@@ -115,9 +115,9 @@ func sniff() -> void:
 		Sfx.play("bark", 1.0, 0.0, 0.08)
 	elif nearest != null and nearest_dist < 35.0:
 		_sparkle_trail(nearest.global_position)
-		get_tree().call_group("hud", "show_hint", "Bud smells something that way! Follow the sparkles.", 2.5)
+		get_tree().call_group("hud", "show_hint", "Something's out that way. Follow the sparks.", 2.5)
 	else:
-		get_tree().call_group("hud", "show_hint", "Bud can't smell any hidden gears around here.", 2.5)
+		get_tree().call_group("hud", "show_hint", "Nothing hidden around here.", 2.5)
 
 
 func _sparkle_trail(target: Vector3) -> void:

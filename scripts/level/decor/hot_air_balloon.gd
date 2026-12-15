@@ -1,8 +1,9 @@
 @tool
 extends Node3D
-## Striped toy hot-air balloon that drifts in a slow circle.
+## A patched carnival hot-air balloon with a lit burner, drifting in a slow
+## circle.
 
-@export var colors: Array[Color] = [Color(1.0, 0.42, 0.52), Color(1.0, 0.96, 0.9)]:
+@export var colors: Array[Color] = [Palette.SIGNAL, Palette.CREAM]:
 	set(value):
 		colors = value
 		_queue_rebuild()
@@ -60,7 +61,7 @@ func _rebuild() -> void:
 
 	var envelope := MeshInstance3D.new()
 	envelope.mesh = _envelope_mesh()
-	envelope.material_override = Toon.make(Color.WHITE, 0.08, 0.3, 0.7)
+	envelope.material_override = Toon.make(Color.WHITE, 0.04, 0.3, 0.35)
 	_add(envelope)
 
 	var bottom := -radius * 1.15
@@ -68,17 +69,17 @@ func _rebuild() -> void:
 	var bs := radius * 0.32
 	var basket := MeshInstance3D.new()
 	basket.mesh = Toon.rounded_box(Vector3(bs, bs * 0.75, bs), bs * 0.15, 3)
-	basket.material_override = Toon.make(Color(0.82, 0.56, 0.34), 0.0, 0.2, 0.3)
+	basket.material_override = Toon.make_surface(Palette.WOOD)
 	basket.position.y = basket_y
 	_add(basket)
 	var rim := MeshInstance3D.new()
 	rim.mesh = Toon.rounded_box(Vector3(bs * 1.08, bs * 0.12, bs * 1.08), bs * 0.05, 2)
-	rim.material_override = Toon.make(Color(0.6, 0.38, 0.22))
+	rim.material_override = Toon.make_surface(Palette.WOOD_DARK)
 	rim.position.y = basket_y + bs * 0.38
 	_add(rim)
 
 	# Ropes from basket corners up to the balloon's neck.
-	var rope_mat := Toon.make(Color(0.9, 0.85, 0.75), 0.0, 0.1, 0.2)
+	var rope_mat := Toon.make_surface(Color(0.55, 0.48, 0.4))
 	var neck := Vector3(0, bottom + radius * 0.12, 0)
 	for corner: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 		var from := Vector3(corner.x * bs * 0.45, basket_y + bs * 0.38, corner.y * bs * 0.45)

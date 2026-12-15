@@ -28,6 +28,8 @@ const PUPIL := Color(0.12, 0.08, 0.06)
 const MOUTH := Color(0.22, 0.07, 0.08)
 
 const MODEL := preload("res://models/raff.glb")
+## How far in front of Raff the punch lands, in metres.
+const PUNCH_REACH := 0.9
 const FIDGETS: Array[String] = ["flex", "neck", "look"]
 ## Expressions: brow offset (y) and tilt for each brow, eye openness, mouth
 ## shape, and whether the eyes are crosses (knocked out).
@@ -89,6 +91,18 @@ func signature() -> void:
 	if action == "signature":
 		return
 	play_action("signature", 0.75)
+
+
+## Calls punched(self) on every node in the "punchable" group whose strike
+## point is within reach of the gauntlet. A punchable node has a
+## `punch_radius` property and `punch_target()` and `punched(by)` methods;
+## ScrapCrate and HighStriker are the two so far.
+func _hit_punchables() -> void:
+	var reach := global_position + get_facing_direction() * PUNCH_REACH + Vector3.UP * 0.8
+	for n: Node in get_tree().get_nodes_in_group("punchable"):
+		var target: Vector3 = n.call("punch_target")
+		if target.distance_to(reach) <= float(n.get("punch_radius")):
+			n.call("punched", self)
 
 
 # --- Build ---------------------------------------------------------------------
@@ -233,6 +247,7 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 			vent = 3.0
 			if not _punch_landed and a >= 0.27:
 				_punch_landed = true
+				_hit_punchables()
 				Fx.ring_pop(self, _knuckles.global_position, VENT_GLOW, 1.6)
 				Fx.sparkle(self, _knuckles.global_position, VENT_GLOW, 12)
 				Fx.dust(self, global_position, 6, true)

@@ -1,6 +1,6 @@
 @tool
-extends ToyPlatform
-## A ToyPlatform that glides back and forth by `offset` (attach to an
+extends Platform
+## A Platform that glides back and forth by `offset` (attach to an
 ## AnimatableBody3D so riders are carried along). If `active` is false it
 ## waits until activate() is called, e.g. by a switch.
 
@@ -21,8 +21,8 @@ func _ready() -> void:
 	_origin = position
 	if Engine.is_editor_hint():
 		return
-	# Little status light: grey while waiting, green when running.
-	_light_mat = Toon.glow(Color(0.4, 1.0, 0.6) if active else Color(0.6, 0.6, 0.7))
+	# A signal lamp: dim red while waiting, teal when running.
+	_light_mat = Toon.glow(Palette.GLOW_TEAL if active else Color(0.55, 0.16, 0.14))
 	_light = MeshInstance3D.new()
 	_light.mesh = Toon.sphere(0.12)
 	_light.material_override = _light_mat
@@ -52,6 +52,6 @@ func activate() -> void:
 	active = true
 	_t = 0.0
 	if _light_mat:
-		_light_mat.albedo_color = Color(0.4, 1.0, 0.6)
+		_light_mat.albedo_color = Palette.GLOW_TEAL
 	Sfx.play("switch", 1.2, 0.0, 0.0)
-	Fx.sparkle(self, global_position + Vector3.UP * 0.6, Color(0.5, 1.0, 0.7), 16)
+	Fx.sparkle(self, global_position + Vector3.UP * 0.6, Palette.GLOW_TEAL, 16)

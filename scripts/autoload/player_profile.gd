@@ -1,15 +1,9 @@
 extends Node
-## Remembers the player's name, how they made their hero look, and their
-## progress through the levels. Saved to user://profile.cfg.
+## Remembers the player's progress through the levels. Saved to
+## user://profile.cfg. Saves from before the redesign also hold a name and
+## the Boy's look; those keys are ignored and dropped on the next save.
 
 const SAVE_PATH := "user://profile.cfg"
-const LOOK_PROPERTIES: Array[String] = [
-	"skin_color", "hair_color", "hair_style", "eye_color",
-	"shirt_color", "pants_color", "shoe_color", "accent_color",
-]
-
-var player_name := ""
-var appearance := BoyAppearance.new()
 
 ## Which level the game scene should load next.
 var current_level := "sky"
@@ -21,11 +15,6 @@ var open_level_select := false
 
 func _ready() -> void:
 	load_profile()
-
-
-func display_name() -> String:
-	var n := player_name.strip_edges()
-	return n if not n.is_empty() else "Boy"
 
 
 func has_saved_profile() -> bool:
@@ -71,11 +60,8 @@ func record_result(id: String, gears: int, total: int, stars: int) -> void:
 
 func save_profile() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "current_level", current_level)
 	cfg.set_value("progress", "levels", progress)
-	for prop in LOOK_PROPERTIES:
-		cfg.set_value("appearance", prop, appearance.get(prop))
 	cfg.save(SAVE_PATH)
 
 
@@ -83,7 +69,6 @@ func load_profile() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return
-	player_name = str(cfg.get_value("player", "name", ""))
 	current_level = str(cfg.get_value("player", "current_level", "sky"))
 	var saved = cfg.get_value("progress", "levels", {})
 	if saved is Dictionary:
@@ -93,6 +78,3 @@ func load_profile() -> void:
 		var p := level_progress("sky").duplicate()
 		p["intro"] = true
 		progress["sky"] = p
-	for prop in LOOK_PROPERTIES:
-		if cfg.has_section_key("appearance", prop):
-			appearance.set(prop, cfg.get_value("appearance", prop))

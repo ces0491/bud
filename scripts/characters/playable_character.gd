@@ -1,6 +1,6 @@
 class_name PlayableCharacter
 extends CharacterBody3D
-## Shared platforming controller for the playable characters (Boy, Raff, Bud).
+## Shared platforming controller for the playable characters (Raff and Bud).
 ## When `player_controlled` is false the character follows its `partner`
 ## automatically (walks, jumps gaps and ledges, and waits if it gets stuck).
 
@@ -9,6 +9,8 @@ signal landed
 
 @export var display_name := "Hero"
 @export var hud_color := Color.WHITE
+## Label for the on-screen Ability button while this character is played.
+@export var ability_label := ""
 
 @export_group("Movement")
 @export var move_speed := 7.0

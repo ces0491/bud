@@ -3,7 +3,6 @@ extends CanvasLayer
 ## In-game UI: who you're playing as, gear count, hints, pause menu,
 ## story intro card and the Level Complete card.
 
-signal change_look_pressed
 signal play_again_pressed
 signal title_pressed
 signal levels_pressed
@@ -31,7 +30,7 @@ func show_waiting(character_name: String) -> void:
 		return
 	_waiting_cooldown = 25.0
 	var key := "SWAP" if DisplayServer.is_touchscreen_available() else "Tab / Y"
-	show_hint("%s can't follow you here, so they'll wait. Press %s to go and fetch them!" % [character_name, key], 4.5)
+	show_hint("%s can't follow you here, so they'll wait. Press %s to go back for them." % [character_name, key], 4.5)
 
 
 func _enter_tree() -> void:
@@ -47,7 +46,7 @@ func _ready() -> void:
 	_who = _make_label(34)
 	_who.position = Vector2(28, 20)
 
-	_pause_button = UiStyle.button("II", UiStyle.PURPLE, Color.WHITE, toggle_pause, Vector2(76, 64), 26)
+	_pause_button = UiStyle.button("II", UiStyle.MUTED, UiStyle.TEXT, toggle_pause, Vector2(76, 64), 26)
 	_pause_button.position = Vector2(28, 76)
 	add_child(_pause_button)
 
@@ -82,25 +81,25 @@ func _make_label(font_size: int) -> Label:
 	var settings := LabelSettings.new()
 	settings.font = UiStyle.font()
 	settings.font_size = font_size
-	settings.font_color = Color.WHITE
+	settings.font_color = UiStyle.TEXT
 	settings.outline_size = 12
-	settings.outline_color = Color(0.3, 0.2, 0.5)
+	settings.outline_color = Palette.INK
 	label.label_settings = settings
 	add_child(label)
 	return label
 
 
 func set_active_character(character_name: String, color: Color) -> void:
-	_who.text = "Playing as %s" % character_name
+	_who.text = character_name.to_upper()
 	_who.label_settings.font_color = color
 
 
 func set_gears(count: int, total: int) -> void:
-	_gears.text = "Gears %d / %d" % [count, total]
+	_gears.text = "GEARS  %d / %d" % [count, total]
 	if count > 0:
 		_gears.pivot_offset = Vector2(_gears.size.x, _gears.size.y * 0.5)
 		_gears.scale = Vector2(1.35, 1.35)
-		_gears.modulate = Color(1.0, 0.9, 0.4)
+		_gears.modulate = Palette.BRASS.lightened(0.3)
 		var tw := create_tween()
 		tw.set_parallel(true)
 		tw.tween_property(_gears, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -149,25 +148,25 @@ func _open_pause() -> void:
 	var card: PanelContainer = parts[1]
 	var col: VBoxContainer = parts[2]
 
-	col.add_child(UiStyle.label("Paused", 52, UiStyle.PURPLE))
-	col.add_child(_volume_row("Music", Settings.music_volume, Settings.set_music_volume, UiStyle.PURPLE))
-	col.add_child(_volume_row("Sounds", Settings.sfx_volume, _on_sfx_volume, UiStyle.MINT))
+	col.add_child(UiStyle.label("PAUSED", 52, UiStyle.TRIM))
+	col.add_child(_volume_row("Music", Settings.music_volume, Settings.set_music_volume, UiStyle.SECONDARY))
+	col.add_child(_volume_row("Sounds", Settings.sfx_volume, _on_sfx_volume, UiStyle.SECONDARY))
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	col.add_child(grid)
-	grid.add_child(UiStyle.button("Resume", UiStyle.SUNNY, UiStyle.INK, _close_pause))
-	grid.add_child(UiStyle.button("Restart", UiStyle.MINT, UiStyle.INK, func() -> void:
+	grid.add_child(UiStyle.button("Resume", UiStyle.PRIMARY, UiStyle.INK, _close_pause))
+	grid.add_child(UiStyle.button("Restart", UiStyle.SECONDARY, UiStyle.TEXT, func() -> void:
 		get_tree().paused = false
 		play_again_pressed.emit()
 	))
-	grid.add_child(UiStyle.button("Change look", UiStyle.PURPLE, Color.WHITE, func() -> void:
+	grid.add_child(UiStyle.button("Levels", UiStyle.SECONDARY, UiStyle.TEXT, func() -> void:
 		get_tree().paused = false
-		change_look_pressed.emit()
+		levels_pressed.emit()
 	))
-	grid.add_child(UiStyle.button("Title screen", Color(1.0, 0.6, 0.72), Color.WHITE, func() -> void:
+	grid.add_child(UiStyle.button("Title screen", UiStyle.MUTED, UiStyle.TEXT, func() -> void:
 		get_tree().paused = false
 		title_pressed.emit()
 	))
@@ -214,20 +213,20 @@ func show_intro(title: String, story_text: String, tip_text: String, on_done: Ca
 	var card: PanelContainer = parts[1]
 	var col: VBoxContainer = parts[2]
 	card.custom_minimum_size.x = 640
-	col.add_child(UiStyle.label(title, 50, UiStyle.PURPLE))
+	col.add_child(UiStyle.label(title.to_upper(), 50, UiStyle.TRIM))
 	var story := UiStyle.label(story_text, 26)
 	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	story.custom_minimum_size.x = 560
 	col.add_child(story)
 	if not tip_text.is_empty():
-		var tip := UiStyle.label(tip_text, 22, Color(0.5, 0.42, 0.7))
+		var tip := UiStyle.label(tip_text, 22, UiStyle.DIM)
 		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tip.custom_minimum_size.x = 560
 		col.add_child(tip)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(row)
-	row.add_child(UiStyle.button("Let's go!", UiStyle.SUNNY, UiStyle.INK, _close_intro, Vector2(260, 76), 32))
+	row.add_child(UiStyle.button("Go", UiStyle.PRIMARY, UiStyle.INK, _close_intro, Vector2(260, 76), 32))
 	UiStyle.pop_in(card, _intro_layer)
 
 
@@ -256,33 +255,33 @@ func show_level_complete(gear_count: int, total: int, stars: int, next_level_nam
 	var card: PanelContainer = parts[1]
 	var col: VBoxContainer = parts[2]
 
-	col.add_child(UiStyle.label("Level Complete!", 52, UiStyle.PURPLE))
+	col.add_child(UiStyle.label("LEVEL COMPLETE", 52, UiStyle.TRIM))
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 12)
 	col.add_child(star_row)
 	var star_labels: Array[Label] = []
 	for i in 3:
-		var s := UiStyle.label("\u2605", 72, Color(1.0, 0.8, 0.25) if i < stars else Color(0.85, 0.83, 0.92))
+		var s := UiStyle.label("\u2605", 72, Palette.BRASS.lightened(0.15) if i < stars else UiStyle.MUTED)
 		s.scale = Vector2.ZERO
 		star_row.add_child(s)
 		star_labels.append(s)
 	col.add_child(UiStyle.label("Gears found: %d / %d" % [gear_count, total], 30))
-	var cheer := "Bud thinks you're AMAZING!" if stars == 3 else "Bud wants to find the rest with you!"
-	col.add_child(UiStyle.label(cheer, 24))
+	var verdict := "Every gear found. Bud's tail hasn't stopped going." if stars == 3 else "Bud's sure there are more out there."
+	col.add_child(UiStyle.label(verdict, 24, UiStyle.DIM))
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	col.add_child(row)
 	if not next_level_name.is_empty():
-		row.add_child(UiStyle.button("Next level", UiStyle.SUNNY, UiStyle.INK, next_level_pressed.emit))
-		row.add_child(UiStyle.button("Play again", UiStyle.MINT, UiStyle.INK, play_again_pressed.emit, Vector2(200, 72)))
+		row.add_child(UiStyle.button("Next level", UiStyle.PRIMARY, UiStyle.INK, next_level_pressed.emit))
+		row.add_child(UiStyle.button("Play again", UiStyle.SECONDARY, UiStyle.TEXT, play_again_pressed.emit, Vector2(200, 72)))
 	else:
-		row.add_child(UiStyle.button("Play again", UiStyle.SUNNY, UiStyle.INK, play_again_pressed.emit))
-	row.add_child(UiStyle.button("Levels", UiStyle.PURPLE, Color.WHITE, levels_pressed.emit, Vector2(180, 72)))
+		row.add_child(UiStyle.button("Play again", UiStyle.PRIMARY, UiStyle.INK, play_again_pressed.emit))
+	row.add_child(UiStyle.button("Levels", UiStyle.MUTED, UiStyle.TEXT, levels_pressed.emit, Vector2(180, 72)))
 	if not next_level_name.is_empty():
-		var unlocked := UiStyle.label("Up next: %s!" % next_level_name, 22, Color(0.5, 0.42, 0.7))
+		var unlocked := UiStyle.label("Up next: %s" % next_level_name, 22, UiStyle.DIM)
 		col.add_child(unlocked)
 
 	var tw := UiStyle.pop_in(card, shade)

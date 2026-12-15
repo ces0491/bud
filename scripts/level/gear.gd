@@ -1,9 +1,9 @@
 extends Area3D
-## Spinning golden gear collectible.
+## Spinning brass gear, the levels' collectible, with a teal glow at its hub.
 
 signal collected(by: Node3D)
 
-## Hidden gears are invisible until Bud sniffs them out.
+## Hidden gears are invisible until Bud's scan finds them.
 @export var hidden := false
 
 var _root: Node3D
@@ -35,7 +35,10 @@ func _ready() -> void:
 	gear.rotation.x = PI / 2
 	_root.add_child(gear)
 
-	var gold := Toon.make(Color(1.0, 0.8, 0.15), 0.25, 0.5)
+	# A little emission keeps the gears easy to spot on dark scenery.
+	var gold := Toon.make(Color(0.95, 0.7, 0.3), 0.3, 0.45, 1.0)
+	gold.set_shader_parameter("gloss", 70.0)
+	gold.set_shader_parameter("rim_color", Toon.SCENERY_RIM)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.16
@@ -53,7 +56,7 @@ func _ready() -> void:
 		gear.add_child(tooth)
 	var hub := MeshInstance3D.new()
 	hub.mesh = Toon.cylinder(0.08, 0.08, 0.14)
-	hub.material_override = Toon.make(Color(1.0, 0.55, 0.2), 0.2)
+	hub.material_override = Toon.make(Palette.GLOW_TEAL, 0.8, 0.3)
 	gear.add_child(hub)
 
 	body_entered.connect(_on_body_entered)
@@ -63,7 +66,7 @@ func _ready() -> void:
 		monitoring = false
 
 
-## Pops a hidden gear into view. Called by Bud's sniff.
+## Pops a hidden gear into view. Called by Bud's scan.
 func reveal() -> void:
 	if not _concealed:
 		return

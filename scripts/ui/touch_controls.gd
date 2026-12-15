@@ -15,7 +15,7 @@ var _ability_index := -1
 var _ability_label := ""
 
 
-## Shows a context ability button (e.g. "SNIFF" for Bud). Empty hides it.
+## Shows the ability button with this label ("PUNCH" or "SCAN"). Empty hides it.
 func set_ability(label: String) -> void:
 	_ability_label = label
 	if label.is_empty() and _ability_index != -1:
@@ -140,21 +140,20 @@ func _draw() -> void:
 	var center := _joy_center if active else Vector2(170.0 * s, size.y - 170.0 * s)
 	var knob := _joy_knob if active else center
 	var alpha := 0.6 if active else 0.3
-	draw_circle(center, r, Color(1, 1, 1, alpha * 0.25))
-	draw_arc(center, r, 0.0, TAU, 48, Color(1, 1, 1, alpha), 4.0 * s, true)
-	draw_circle(knob, r * 0.45, Color(1, 1, 1, alpha + 0.15))
+	draw_circle(center, r, Color(Palette.INK, alpha * 0.5))
+	draw_arc(center, r, 0.0, TAU, 48, Color(Palette.CREAM, alpha), 4.0 * s, true)
+	draw_circle(knob, r * 0.45, Color(Palette.CREAM, alpha + 0.15))
 
-	_draw_button(_jump_center(), _jump_radius(), "JUMP", _jump_index != -1, Color(1.0, 0.5, 0.7))
-	_draw_button(_switch_center(), _switch_radius(), "SWAP", _switch_index != -1, Color(0.5, 0.8, 1.0))
+	_draw_button(_jump_center(), _jump_radius(), "JUMP", _jump_index != -1, Palette.SIGNAL)
+	_draw_button(_switch_center(), _switch_radius(), "SWAP", _switch_index != -1, Palette.TEAL)
 	if not _ability_label.is_empty():
-		_draw_button(_ability_center(), _switch_radius(), _ability_label, _ability_index != -1, Color(0.35, 0.95, 0.85))
+		_draw_button(_ability_center(), _switch_radius(), _ability_label, _ability_index != -1, Palette.RED)
 
 
 func _draw_button(c: Vector2, r: float, label: String, pressed: bool, color: Color) -> void:
 	var s := _ui_scale()
-	draw_circle(c, r * (0.92 if pressed else 1.0), Color(color, 0.8 if pressed else 0.5))
-	draw_arc(c, r, 0.0, TAU, 48, Color(1, 1, 1, 0.85), 4.0 * s, true)
-	var font := get_theme_default_font()
-	var font_size := int(24.0 * s)
-	draw_string(font, Vector2(c.x - r, c.y + font_size * 0.35), label,
-			HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, font_size, Color.WHITE)
+	draw_circle(c, r * (0.92 if pressed else 1.0), Color(color, 0.85 if pressed else 0.55))
+	draw_arc(c, r, 0.0, TAU, 48, Color(Palette.BRASS, 0.9), 4.0 * s, true)
+	var font_size := int(26.0 * s)
+	draw_string(UiStyle.font(), Vector2(c.x - r, c.y + font_size * 0.35), label,
+			HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, font_size, Palette.CREAM)

@@ -1,6 +1,7 @@
 @tool
 extends Node3D
-## Giant decorative toy gear that slowly turns (faces +Z, spins around Z).
+## A giant machine gear from the Stormfair's works, slowly turning (faces +Z,
+## spins around Z).
 
 @export var radius := 2.0:
 	set(value):
@@ -10,7 +11,7 @@ extends Node3D
 	set(value):
 		teeth = value
 		_queue_rebuild()
-@export var color := Color(1.0, 0.8, 0.3):
+@export var color := Palette.BRASS:
 	set(value):
 		color = value
 		_queue_rebuild()
@@ -47,7 +48,7 @@ func _rebuild() -> void:
 	_wheel = Node3D.new()
 	add_child(_wheel)
 	_generated.append(_wheel)
-	var mat := Toon.make(color, 0.05, 0.3, 0.8)
+	var mat := Toon.world_metal(color, 0.8)
 	var depth := radius * 0.25
 	var disk := MeshInstance3D.new()
 	disk.mesh = Toon.rounded_cylinder(radius, depth, depth * 0.3)
@@ -65,7 +66,7 @@ func _rebuild() -> void:
 		_wheel.add_child(mi)
 	var hub := MeshInstance3D.new()
 	hub.mesh = Toon.rounded_cylinder(radius * 0.3, depth * 1.3, depth * 0.2)
-	hub.material_override = Toon.make(color.darkened(0.3), 0.0, 0.3, 1.0)
+	hub.material_override = Toon.world_metal(Palette.IRON, 0.6)
 	hub.rotation.x = PI / 2
 	_wheel.add_child(hub)
 	for i in 4:

@@ -3,36 +3,38 @@ extends RefCounted
 ## The list of levels, in play order. A level with an empty "scene" shows
 ## as "Coming soon" on the level select screen.
 
+## Ids are what saved progress is keyed by, so they stay fixed when a level
+## is renamed.
 const LIST: Array[Dictionary] = [
 	{
 		"id": "sky",
-		"name": "Toy Sky Island",
+		"name": "Lantern Rock",
 		"scene": "res://scenes/levels/playground.tscn",
 		"music": "level",
-		"color": Color(0.45, 0.7, 1.0),
-		"story": "Oh no! A big gust of wind blew Bud's shiny gears all over the floating islands.\n\nTeam up with Bud to find them all and reach the flag at the very top!",
-		"tip": "The Boy can double-jump.  Bud can hover, sniff and squeeze through tiny gaps.",
+		"color": Palette.TEAL,
+		"story": "The Stormfair passed over Lantern Rock in the night and left gears scattered across the islands.\n\nRaff wants them, and so, for reasons of his own, does Bud. Collect what you can and reach the pennant at the top.",
+		"tip": "Raff double-jumps and punches crates open. Bud hovers, scans for hidden gears and fits through small gaps.",
 	},
 	{
 		"id": "workshop",
-		"name": "Toy Workshop",
+		"name": "The Engine Yard",
 		"scene": "res://scenes/levels/workshop.tscn",
 		"music": "workshop",
-		"color": Color(1.0, 0.62, 0.35),
-		"story": "Bud's gears rolled into the giant Toy Workshop!\n\nGates, lifts and switches everywhere. Some switches need the Boy's weight, others need Bud's paw. You'll need BOTH of you to get through!",
-		"tip": "If your partner can't follow, they'll wait for you. Press SWAP to go and fetch them.",
+		"color": Palette.RED,
+		"story": "Under the big top runs the yard that keeps the Stormfair in the air: gates, lifts and a high striker nobody has rung in years.\n\nSome locks here want Raff's gauntlet and others want Bud's paw, so expect to swap a lot.",
+		"tip": "If your partner can't follow, they'll wait for you. Press SWAP to go back for them.",
 	},
 	{
-		"id": "candy",
-		"name": "Candy Clouds",
+		"id": "midway",
+		"name": "The Midway",
 		"scene": "",
-		"color": Color(1.0, 0.6, 0.8),
+		"color": Palette.SIGNAL,
 	},
 	{
-		"id": "beach",
-		"name": "Sunny Beach",
+		"id": "bigtop",
+		"name": "The Big Top",
 		"scene": "",
-		"color": Color(1.0, 0.85, 0.4),
+		"color": Palette.DUSK,
 	},
 ]
 

@@ -1,7 +1,7 @@
 @tool
-extends ToyPlatform
-## A ToyPlatform that spins slowly, like a giant toy gear (attach to an
-## AnimatableBody3D). Adds gear teeth around a cylinder.
+extends Platform
+## A Platform that spins slowly like a machine gear (attach to an
+## AnimatableBody3D). Adds iron gear teeth around a cylinder.
 
 @export var spin_speed := 0.5
 @export var teeth := 12
@@ -22,7 +22,7 @@ func _add_teeth() -> void:
 	if platform_shape != PlatformShape.CYLINDER:
 		return
 	var r := size.x * 0.5
-	var mat := Toon.make_surface(side_color)
+	var mat := Toon.world_metal(side_color, 0.4)
 	var tooth := Toon.rounded_box(Vector3(0.5, size.y * 0.7, 0.45), 0.1, 2)
 	for i in teeth:
 		var a := TAU * i / teeth

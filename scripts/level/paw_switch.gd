@@ -1,19 +1,14 @@
 extends Area3D
-## A glowing paw switch. Only the right character (Bud by default) can press
-## it, and only while the player is controlling them. Pressing it calls
+## A paw plate: an iron floor switch with a neon paw that only Bud can press,
+## and only while the player is controlling him. Pressing it calls
 ## activate() on every node in `targets`. Stays pressed once activated.
 
-enum Who { BUD, BOY, ANYONE }
-enum Icon { PAW, STAR }
-
-@export var who: Who = Who.BUD
-@export var icon: Icon = Icon.PAW
 @export var targets: Array[NodePath] = []
-@export var color := Color(0.3, 0.95, 1.0)
+@export var color := Palette.GLOW_TEAL
 
 var _pressed := false
-var _button: Node3D
-var _glow: ShaderMaterial
+var _plate: Node3D
+var _neon: StandardMaterial3D
 var _hint_cooldown := 0.0
 var _time := 0.0
 
@@ -29,26 +24,30 @@ func _ready() -> void:
 	cs.position.y = 0.4
 	add_child(cs)
 
-	_mesh(self, Toon.rounded_cylinder(0.95, 0.06, 0.02), Toon.make(color.darkened(0.2)), Vector3(0, 0.03, 0))
-	_mesh(self, Toon.rounded_cylinder(0.88, 0.16, 0.06), Toon.make(Color(0.96, 0.96, 1.0), 0.05, 0.3, 0.8), Vector3(0, 0.1, 0))
+	var iron := Toon.world_metal(Palette.IRON)
+	var brass := Toon.world_metal(Palette.BRASS, 0.9)
+	_mesh(self, Toon.rounded_cylinder(0.98, 0.08, 0.02), brass, Vector3(0, 0.04, 0))
+	for i in 8:
+		var a := TAU * i / 8.0
+		_mesh(self, Toon.sphere(0.045), iron, Vector3(cos(a) * 0.9, 0.085, sin(a) * 0.9))
 
-	_button = Node3D.new()
-	_button.position.y = 0.22
-	add_child(_button)
-	_glow = Toon.make(color, 0.3, 0.3, 0.8)
-	_mesh(_button, Toon.rounded_cylinder(0.7, 0.14, 0.06), _glow, Vector3.ZERO)
-	var paw := Toon.make(Color(1, 1, 1), 0.2, 0.2, 0.6)
-	if icon == Icon.STAR:
-		var star := MeshInstance3D.new()
-		star.mesh = Toon.star(0.34, 0.15, 0.06)
-		star.material_override = paw
-		star.position.y = 0.08
-		star.rotation.x = -PI / 2
-		_button.add_child(star)
-		return
-	_mesh(_button, Toon.sphere(0.2), paw, Vector3(0, 0.07, -0.06), Vector3(1.0, 0.25, 0.85))
-	for toe: Vector3 in [Vector3(-0.21, 0.07, 0.14), Vector3(-0.08, 0.07, 0.25), Vector3(0.08, 0.07, 0.25), Vector3(0.21, 0.07, 0.14)]:
-		_mesh(_button, Toon.sphere(0.075), paw, toe, Vector3(1.0, 0.3, 1.0))
+	_plate = Node3D.new()
+	_plate.position.y = 0.12
+	add_child(_plate)
+	_mesh(_plate, Toon.rounded_cylinder(0.82, 0.1, 0.03), iron, Vector3.ZERO)
+	_neon = Toon.glow(color.darkened(0.35))
+	_mesh(_plate, Toon.sphere(0.2), _neon, Vector3(0, 0.05, -0.06), Vector3(1.0, 0.18, 0.85))
+	for toe: Vector3 in [Vector3(-0.21, 0.05, 0.14), Vector3(-0.08, 0.05, 0.25), Vector3(0.08, 0.05, 0.25), Vector3(0.21, 0.05, 0.14)]:
+		_mesh(_plate, Toon.sphere(0.075), _neon, toe, Vector3(1.0, 0.22, 1.0))
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.6
+	torus.outer_radius = 0.66
+	ring.mesh = torus
+	ring.material_override = _neon
+	ring.position.y = 0.05
+	ring.scale.y = 0.3
+	_plate.add_child(ring)
 
 
 func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, scl: Vector3 = Vector3.ONE) -> void:
@@ -65,45 +64,34 @@ func _physics_process(delta: float) -> void:
 	_hint_cooldown = maxf(_hint_cooldown - delta, 0.0)
 	if _pressed:
 		return
-	_button.position.y = 0.22 + sin(_time * 3.0) * 0.02
-	_glow.set_shader_parameter("emission_strength", 0.25 + 0.2 * sin(_time * 4.0))
-	# Poll overlaps so swapping to Bud while standing on the pad also works.
+	# A slow neon flicker so it reads as waiting.
+	var f := 0.55 + 0.25 * sin(_time * 3.0) + (0.2 if fmod(_time, 2.7) < 0.06 else 0.0)
+	_neon.albedo_color = color.darkened(1.0 - f)
+	# Poll overlaps so swapping to Bud while standing on the plate also works.
 	for body in get_overlapping_bodies():
 		if body is PlayableCharacter:
 			_try_press(body as PlayableCharacter)
 
 
-func _accepts(c: PlayableCharacter) -> bool:
-	match who:
-		Who.BUD:
-			return c is Bud
-		Who.BOY:
-			return c is Boy
-	return true
-
-
 func _try_press(c: PlayableCharacter) -> void:
 	if _pressed or not c.player_controlled:
 		return
-	if not _accepts(c):
+	if not c is Bud:
 		if _hint_cooldown <= 0.0:
 			_hint_cooldown = 4.0
-			var text := "Only Bud's paw can press this switch! Swap to Bud." if who == Who.BUD else "Only the Boy is heavy enough for this switch!"
-			get_tree().call_group("hud", "show_hint", text, 3.5)
+			get_tree().call_group("hud", "show_hint", "That plate only answers to Bud's paw. Swap to Bud.", 3.5)
 			Sfx.play("click", 0.6)
 		return
 	_pressed = true
+	_neon.albedo_color = color
 	var tw := create_tween()
 	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tw.set_parallel(true)
-	tw.tween_property(_button, "position:y", 0.1, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: _glow.set_shader_parameter("emission_strength", v), 0.3, 1.0, 0.3)
+	tw.tween_property(_plate, "position:y", 0.06, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Sfx.play("switch", 1.0, 0.0, 0.0)
 	Fx.sparkle(self, global_position + Vector3.UP * 0.4, color, 20)
 	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, color, 3.0)
-	if c is Bud:
-		(c as Bud).emote_happy(1.5)
-		Sfx.play("bark", 1.0, 0.0, 0.08)
+	(c as Bud).emote_happy(1.5)
+	Sfx.play("bark", 1.0, 0.0, 0.08)
 	for path in targets:
 		var n := get_node_or_null(path)
 		if n and n.has_method("activate"):

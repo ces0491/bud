@@ -1,15 +1,19 @@
 @tool
 class_name Toon
 extends RefCounted
-## Helpers for glossy toy-plastic materials and rounded primitive meshes.
+## Helpers for the toon materials and rounded primitive meshes.
 
 const SHADER := preload("res://shaders/toon.gdshader")
-## Shadow colour for character materials: darker and cooler than the default
-## lavender, so the characters keep their shape against bright scenery.
+## Shadow colour for character materials, a little lighter than scenery so
+## the characters keep their shape against dark backgrounds.
 const CHARACTER_SHADE := Color(0.4, 0.42, 0.62)
+## Shadow colour for scenery: dusk-dark and cool.
+const SCENERY_SHADE := Color(0.3, 0.28, 0.48)
+## Rim light on scenery: the warm glow of a dusk sky.
+const SCENERY_RIM := Color(1.0, 0.72, 0.6)
 
 
-## Shiny toy plastic, used for characters and props.
+## Painted or polished material with a highlight, used for props.
 static func make(color: Color, emission: float = 0.0, rim: float = 0.25, specular: float = 0.55) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
@@ -20,10 +24,21 @@ static func make(color: Color, emission: float = 0.0, rim: float = 0.25, specula
 	return m
 
 
-## Softer sheen for large surfaces such as platforms and ground.
+## Matte material for large surfaces such as platforms, rock and wood.
 static func make_surface(color: Color) -> ShaderMaterial:
-	var m := make(color, 0.0, 0.15, 0.22)
-	m.set_shader_parameter("gloss", 24.0)
+	var m := make(color, 0.0, 0.12, 0.12)
+	m.set_shader_parameter("gloss", 18.0)
+	m.set_shader_parameter("shade_tint", SCENERY_SHADE)
+	m.set_shader_parameter("rim_color", SCENERY_RIM)
+	return m
+
+
+## Scenery metal: iron, brass and chrome on props and platforms.
+static func world_metal(color: Color, shine: float = 0.7) -> ShaderMaterial:
+	var m := make(color, 0.0, 0.22, shine)
+	m.set_shader_parameter("gloss", 60.0)
+	m.set_shader_parameter("shade_tint", SCENERY_SHADE)
+	m.set_shader_parameter("rim_color", SCENERY_RIM)
 	return m
 
 
@@ -86,7 +101,7 @@ static func box(size: Vector3) -> BoxMesh:
 	return m
 
 
-## Chunky faceted star (like a toy gem), facing +Z.
+## Chunky faceted star, facing +Z.
 static func star(outer: float, inner: float, depth: float, points: int = 5) -> ArrayMesh:
 	var ring: Array[Vector2] = []
 	for i in points * 2:

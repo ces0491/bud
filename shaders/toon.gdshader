@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode cull_back;
-// Glossy "toy plastic" look: soft wrapped light with tinted shadows,
-// a crisp shiny highlight, a sky-coloured sheen on edges and a little
-// warm bounce light from below. Multiplies by vertex/instance COLOR.
+// Stylised lighting for characters, props and scenery: soft wrapped light
+// with cool tinted shadows, a crisp highlight, a sky-coloured sheen on edges
+// and a little warm bounce light from below. Multiplies by vertex/instance
+// COLOR.
 
 uniform vec4 albedo : source_color = vec4(1.0);
-uniform vec4 shade_tint : source_color = vec4(0.62, 0.56, 0.9, 1.0);
+uniform vec4 shade_tint : source_color = vec4(0.4, 0.38, 0.6, 1.0);
 uniform float wrap : hint_range(0.0, 1.0) = 0.4;
 uniform float gloss : hint_range(2.0, 256.0) = 40.0;
 uniform float specular_strength : hint_range(0.0, 2.0) = 0.55;
@@ -33,7 +34,10 @@ void light() {
 	float diff = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
 	diff = smoothstep(0.0, 1.0, diff);
 	float lit = diff * ATTENUATION;
-	vec3 band = mix(shade_tint.rgb, vec3(1.0), lit);
+	// The tinted shadow band is for sun and fill only. For lamps, ATTENUATION
+	// carries the distance falloff, so a band there would end in a hard edge
+	// at the light's range.
+	vec3 band = LIGHT_IS_DIRECTIONAL ? mix(shade_tint.rgb, vec3(1.0), lit) : vec3(lit);
 	DIFFUSE_LIGHT += band * LIGHT_COLOR / PI;
 
 	vec3 h = normalize(LIGHT + VIEW);

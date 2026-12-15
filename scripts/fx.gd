@@ -15,7 +15,7 @@ static func dust(at: Node, pos: Vector3, amount: int = 6, spread_out: bool = fal
 	_init_shared()
 	var p := _make(amount, 0.55)
 	p.mesh = _dust_mesh
-	p.color = Color(1.0, 0.98, 0.94)
+	p.color = Color(0.82, 0.76, 0.7)
 	p.color_ramp = _fade
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.3
@@ -57,10 +57,11 @@ static func confetti(at: Node, pos: Vector3, amount: int = 40) -> void:
 	var p := _make(amount, 1.4)
 	p.mesh = _confetti_mesh
 	var colors := Gradient.new()
+	# Carnival ticket colours.
 	colors.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
 	colors.colors = PackedColorArray([
-		Color(1, 0.4, 0.5), Color(1, 0.8, 0.25), Color(0.4, 0.85, 0.45),
-		Color(0.35, 0.65, 1), Color(0.7, 0.5, 1), Color(1, 0.6, 0.85)])
+		Palette.RED, Palette.SIGNAL, Palette.CREAM,
+		Palette.TEAL, Palette.BRASS, Palette.NEON_PINK])
 	colors.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
 	p.color_initial_ramp = colors
 	p.scale_amount_curve = _shrink_curve

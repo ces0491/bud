@@ -1,5 +1,5 @@
 extends Node
-## Cheerful little sound effects synthesised in code (no audio files needed).
+## Sound effects synthesised in code (no audio files needed).
 ## Usage: Sfx.play("jump")
 
 const RATE := 22050
@@ -28,13 +28,17 @@ func _ready() -> void:
 	_streams["whoosh"] = _whoosh()
 	_streams["pop"] = _sweep(900.0, 320.0, 0.09, 0.4)
 	_streams["click"] = _notes([1568.0], [0.07], 0.3)
-	_streams["cheer"] = _notes([1046.5, 1318.5, 1568.0, 2093.0, 1568.0, 2093.0],
-			[0.08, 0.08, 0.08, 0.14, 0.08, 0.45], 0.36)
-	_streams["fanfare"] = _notes([523.25, 659.25, 783.99, 1046.5, 0.0, 783.99, 1046.5, 1318.5, 1568.0],
-			[0.12, 0.12, 0.12, 0.3, 0.06, 0.12, 0.12, 0.12, 0.8], 0.42)
+	# The music is in A minor; these end on A major, the way a carnival band
+	# closes a minor tune.
+	_streams["cheer"] = _notes([880.0, 1046.5, 1318.5, 1108.73, 1318.5, 1760.0],
+			[0.07, 0.07, 0.07, 0.1, 0.07, 0.4], 0.32, true)
+	_streams["fanfare"] = _notes([659.25, 880.0, 1046.5, 987.77, 0.0, 880.0, 1108.73, 1318.51],
+			[0.11, 0.11, 0.11, 0.26, 0.05, 0.12, 0.12, 0.8], 0.36, true)
 	_streams["switch"] = _notes([783.99, 1046.5, 1318.5], [0.08, 0.08, 0.3], 0.38)
 	_streams["reveal"] = _notes([1318.5, 1568.0, 2093.0, 2637.0], [0.05, 0.05, 0.05, 0.3], 0.3)
-	_streams["sniff"] = _sniff()
+	_streams["scan"] = _scan()
+	_streams["smash"] = _smash()
+	_streams["bell"] = _bell()
 
 
 func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0, variation: float = 0.05) -> void:
@@ -68,8 +72,11 @@ func _sweep(f0: float, f1: float, duration: float, vol: float) -> AudioStreamWAV
 	return _to_wav(s)
 
 
-func _notes(freqs: Array, durations: Array, vol: float) -> AudioStreamWAV:
+## A run of notes; a frequency of 0 is a rest. `brass` gives a fuller,
+## horn-like tone with a softer attack.
+func _notes(freqs: Array, durations: Array, vol: float, brass: bool = false) -> AudioStreamWAV:
 	var s := PackedFloat32Array()
+	var attack := 0.012 if brass else 0.003
 	for k in freqs.size():
 		var f: float = freqs[k]
 		var duration: float = durations[k]
@@ -80,7 +87,13 @@ func _notes(freqs: Array, durations: Array, vol: float) -> AudioStreamWAV:
 		for i in int(duration * RATE):
 			var t := float(i) / RATE
 			var ph := TAU * f * t
-			s.append((sin(ph) + 0.35 * sin(ph * 2.0) + 0.1 * sin(ph * 3.0)) * _env(t, duration, 0.003) * vol)
+			var v := sin(ph) + 0.35 * sin(ph * 2.0) + 0.1 * sin(ph * 3.0)
+			if brass:
+				# Vibrato that comes in after the attack, as phase modulation.
+				ph += 0.6 * sin(TAU * 5.5 * t) * minf(t / 0.15, 1.0)
+				v = sin(ph) + 0.6 * sin(ph * 2.0) + 0.45 * sin(ph * 3.0) + 0.3 * sin(ph * 4.0) + 0.18 * sin(ph * 5.0)
+				v *= 0.55
+			s.append(v * _env(t, duration, attack) * vol)
 	return _to_wav(s)
 
 
@@ -100,21 +113,24 @@ func _thump() -> AudioStreamWAV:
 
 
 func _boing() -> AudioStreamWAV:
-	var duration := 0.42
+	# The carnival drum: a deep hit whose head rings upward as it throws you.
+	var duration := 0.5
 	var n := int(duration * RATE)
 	var s := PackedFloat32Array()
 	s.resize(n)
-	var phase := 0.0
+	var body := 0.0
+	var head := 0.0
 	for i in n:
 		var t := float(i) / RATE
-		var f := 180.0 + 380.0 * (t / duration) + sin(t * TAU * 14.0) * 60.0
-		phase += TAU * f / RATE
-		s[i] = (sin(phase) + 0.2 * sin(phase * 2.0)) * _env(t, duration) * 0.5
+		body += TAU * (70.0 + 60.0 * exp(-t * 20.0)) / RATE
+		head += TAU * (150.0 + 330.0 * t / duration) / RATE
+		var slap := randf_range(-1.0, 1.0) * exp(-t * 60.0) * 0.25
+		s[i] = (sin(body) * exp(-t * 9.0) * 0.7 + sin(head) * _env(t, duration) * 0.35 + slap) * 0.6
 	return _to_wav(s)
 
 
 func _bark() -> AudioStreamWAV:
-	# Robot-pup "bip-bwoop!"
+	# Robot-pup "bip-bwoop"
 	var s := PackedFloat32Array()
 	var phase := 0.0
 	var parts := [[880.0, 880.0, 0.05], [0.0, 0.0, 0.03], [620.0, 1040.0, 0.1]]
@@ -147,19 +163,65 @@ func _whoosh() -> AudioStreamWAV:
 	return _to_wav(s)
 
 
-func _sniff() -> AudioStreamWAV:
-	# Two quick robot-pup snuffles.
+func _scan() -> AudioStreamWAV:
+	# A radar ping from Bud's dish, with two fainter echoes over a rising sweep.
+	var duration := 0.75
+	var n := int(duration * RATE)
 	var s := PackedFloat32Array()
-	var y := 0.0
-	for burst in 2:
-		var duration := 0.09
-		for i in int(duration * RATE):
-			var t := float(i) / RATE
-			y += (randf_range(-1.0, 1.0) - y) * 0.35
-			var e := sin(PI * t / duration)
-			s.append(y * e * 0.5 + sin(TAU * 260.0 * t) * e * 0.08)
-		for i in int(0.05 * RATE):
-			s.append(0.0)
+	s.resize(n)
+	var sweep := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		for echo in 3:
+			var te := t - echo * 0.16
+			if te < 0.0:
+				continue
+			var e := minf(te / 0.004, 1.0) * exp(-te * 14.0) * pow(0.42, echo)
+			v += (sin(TAU * 1250.0 * te) + 0.2 * sin(TAU * 2500.0 * te)) * e
+		if t < 0.25:
+			sweep += TAU * lerpf(300.0, 900.0, t / 0.25) / RATE
+			v += sin(sweep) * sin(PI * t / 0.25) * 0.15
+		s[i] = v * 0.4
+	return _to_wav(s)
+
+
+func _smash() -> AudioStreamWAV:
+	# Wood splintering: a low thump under a burst of crunch and crackle.
+	var duration := 0.45
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var phase := 0.0
+	var crunch := 0.0
+	var crack := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		phase += TAU * lerpf(120.0, 45.0, t / duration) / RATE
+		crunch = lerpf(crunch, randf_range(-1.0, 1.0), 0.5)
+		crack *= 0.8
+		if randf() < 0.012 * exp(-t * 6.0):
+			crack = randf_range(-1.0, 1.0)
+		s[i] = (sin(phase) * exp(-t * 18.0) * 0.7 + crunch * exp(-t * 9.0) * 0.5 + crack * 0.6) * 0.6
+	return _to_wav(s)
+
+
+func _bell() -> AudioStreamWAV:
+	# The high-striker bell: a bright strike over slowly fading partials.
+	var duration := 1.6
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var f := 1180.0
+	# [frequency ratio, level, decay rate] for each partial.
+	var partials := [[0.5, 0.3, 1.5], [1.0, 1.0, 2.5], [1.19, 0.5, 3.0], [1.5, 0.3, 4.0],
+			[2.0, 0.6, 3.5], [2.74, 0.25, 6.0], [3.76, 0.15, 8.0]]
+	for i in n:
+		var t := float(i) / RATE
+		var v := randf_range(-1.0, 1.0) * exp(-t * 80.0) * 0.3
+		for p: Array in partials:
+			v += sin(TAU * f * float(p[0]) * t) * float(p[1]) * exp(-t * float(p[2]))
+		s[i] = v * minf(t / 0.002, 1.0) * 0.22
 	return _to_wav(s)
 
 

@@ -1,20 +1,17 @@
 @tool
 extends Node3D
-## Small decorative floating island in the distance: frosted grass top,
-## rocky underside and a couple of lollipop trees. Bobs gently.
-
-const TREE_COLORS: Array[Color] = [
-	Color(0.45, 0.88, 0.5), Color(1.0, 0.6, 0.75), Color(1.0, 0.78, 0.35), Color(0.75, 0.6, 1.0)]
+## A distant floating island: a turf top over a jagged rock underside, with
+## a few storm-bent trees. Bobs gently. Decorative only.
 
 @export var radius := 3.0:
 	set(value):
 		radius = value
 		_queue_rebuild()
-@export var grass_color := Color(0.5, 0.88, 0.42):
+@export var grass_color := Palette.MOSS:
 	set(value):
 		grass_color = value
 		_queue_rebuild()
-@export var side_color := Color(1.0, 0.8, 0.55):
+@export var side_color := Palette.ROCK:
 	set(value):
 		side_color = value
 		_queue_rebuild()
@@ -60,35 +57,48 @@ func _rebuild() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_generated.clear()
-
-	_mesh(Toon.rounded_cylinder(radius + 0.08, 0.45, 0.2), Toon.make_surface(grass_color), Vector3(0, -0.22, 0))
-	_mesh(Toon.rounded_cylinder(radius, 1.2, 0.3), Toon.make_surface(side_color), Vector3(0, -0.8, 0))
-	var rock_h := radius * 1.6
-	var rock := CylinderMesh.new()
-	rock.top_radius = radius * 0.95
-	rock.bottom_radius = 0.0
-	rock.height = rock_h
-	rock.radial_segments = 24
-	_mesh(rock, Toon.make(Color(0.88, 0.62, 0.48), 0.0, 0.15, 0.2), Vector3(0, -1.4 - rock_h * 0.5, 0))
-
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
+	var rock := Toon.make_surface(side_color)
+	var deep := Toon.make_surface(side_color.darkened(0.3))
+	_mesh(Toon.rounded_cylinder(radius + 0.08, 0.4, 0.18), Toon.make_surface(grass_color), Vector3(0, -0.2, 0))
+	_mesh(Toon.rounded_cylinder(radius, 1.0, 0.25), rock, Vector3(0, -0.85, 0))
+	# Jagged underside: a main spike and a few lesser ones around it.
+	var spikes := 4
+	for i in spikes + 1:
+		var main := i == 0
+		var a := rng.randf() * TAU
+		var d := 0.0 if main else rng.randf_range(0.35, 0.6) * radius
+		var top_r := radius * (0.85 if main else rng.randf_range(0.3, 0.45))
+		var h := radius * (1.7 if main else rng.randf_range(0.7, 1.1))
+		var cone := CylinderMesh.new()
+		cone.top_radius = top_r
+		cone.bottom_radius = 0.0
+		cone.height = h
+		cone.radial_segments = 7 if main else 5
+		var mi := _mesh(cone, deep if i % 2 else rock, Vector3(cos(a) * d, -1.3 - h * 0.5, sin(a) * d))
+		mi.rotation.y = rng.randf() * TAU
+	var leaf := Toon.make_surface(Color(0.2, 0.34, 0.3))
+	var bark := Toon.make_surface(Color(0.27, 0.2, 0.17))
 	for i in trees:
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(0.2, 0.6) * radius
 		var base := Vector3(cos(a) * d, 0, sin(a) * d)
-		var h := rng.randf_range(1.0, 1.8)
-		var r := rng.randf_range(0.7, 1.1)
-		_mesh(Toon.cylinder(0.14, 0.18, h), Toon.make(Color(0.72, 0.48, 0.32)), base + Vector3(0, h * 0.5, 0))
-		var leaf := Toon.make(TREE_COLORS[rng.randi() % TREE_COLORS.size()], 0.03, 0.3, 0.6)
-		_mesh(Toon.sphere(r), leaf, base + Vector3(0, h + r * 0.7, 0))
-		_mesh(Toon.sphere(r * 0.6), leaf, base + Vector3(r * 0.55, h + r * 0.4, 0))
+		var h := rng.randf_range(1.2, 2.0)
+		var lean := Vector3(0.35, 1.0, 0.0).normalized()
+		var trunk := _mesh(Toon.cylinder(0.08, 0.16, h), bark, base + lean * h * 0.5)
+		trunk.basis = Basis(Quaternion(Vector3.UP, lean))
+		var crown := base + lean * h
+		for k in 2:
+			var clump := _mesh(Toon.sphere(rng.randf_range(0.6, 0.85)), leaf, crown + Vector3(k * 0.6, -k * 0.15, 0))
+			clump.scale = Vector3(1.3, 0.55, 1.0)
 
 
-func _mesh(mesh: Mesh, mat: Material, pos: Vector3) -> void:
+func _mesh(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
 	add_child(mi)
 	_generated.append(mi)
+	return mi

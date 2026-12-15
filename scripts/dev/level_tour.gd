@@ -1,0 +1,87 @@
+extends Node3D
+## Saves review stills of a level from a set of fixed camera spots, with
+## Raff and Bud standing at their spawns. Run windowed (headless has no
+## renderer) and cap it with --quit-after in case a still fails:
+##   godot --path . --resolution 1280x720 --quit-after 1200 res://scenes/dev/level_tour.tscn -- --shots=<folder> [--level=<id>]
+## The level id is one from Levels.LIST; without --level it tours them all.
+
+const RAFF_SCENE := preload("res://scenes/characters/raff.tscn")
+const BUD_SCENE := preload("res://scenes/characters/bud.tscn")
+
+## Camera spots per level id: [name, camera position, look-at point].
+const VIEWS := {
+	"sky": [
+		["start", Vector3(0, 3.2, 10.5), Vector3(0, 1.0, 0)],
+		["bridge", Vector3(4.5, 4.0, -4.0), Vector3(0, 0.5, -16)],
+		["crate_plaza", Vector3(-6.0, 4.5, -11.0), Vector3(0, 0, -19)],
+		["drum_plaza", Vector3(7.0, 5.0, -28.0), Vector3(0, 2, -42)],
+		["goal", Vector3(-6.0, 11.0, -42.0), Vector3(0, 8, -52)],
+		["horizon", Vector3(0, 6.0, -30.0), Vector3(10, 4, -150)],
+	],
+	"workshop": [
+		["start", Vector3(0, 3.2, 10.5), Vector3(0, 1.0, 0)],
+		["overview", Vector3(10.0, 12.0, 8.0), Vector3(0, 0, -14)],
+		["striker", Vector3(3.0, 3.5, -10.5), Vector3(-2.5, 1.5, -16.5)],
+		["far_end", Vector3(-8.0, 8.0, -18.0), Vector3(0, 1, -30)],
+	],
+}
+
+var _camera: Camera3D
+
+
+func _ready() -> void:
+	var shots := ""
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			shots = arg.trim_prefix("--shots=")
+		elif arg.begins_with("--level="):
+			only = arg.trim_prefix("--level=")
+	if shots.is_empty():
+		push_error("level_tour needs --shots=<folder>")
+		get_tree().quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(shots)
+	await _tour(shots, only)
+	get_tree().quit()
+
+
+func _tour(folder: String, only: String) -> void:
+	for entry: Dictionary in Levels.LIST:
+		var id: String = entry["id"]
+		if entry["scene"] == "" or not VIEWS.has(id) or (only != "" and only != id):
+			continue
+		var level: Node3D = load(entry["scene"]).instantiate()
+		add_child(level)
+		_stand(RAFF_SCENE, level, "RaffSpawn")
+		_stand(BUD_SCENE, level, "BudSpawn")
+		_camera = Camera3D.new()
+		_camera.fov = 70.0
+		add_child(_camera)
+		_camera.make_current()
+		# Let tool scripts build, particles warm up and characters settle.
+		await _frames(30)
+		for view: Array in VIEWS[id]:
+			_camera.look_at_from_position(view[1], view[2])
+			await _frames(4)
+			get_viewport().get_texture().get_image().save_png(folder.path_join("%s_%s.png" % [id, view[0]]))
+		_camera.queue_free()
+		level.queue_free()
+		await _frames(2)
+
+
+func _stand(scene: PackedScene, level: Node3D, marker: String) -> void:
+	var spot := level.get_node_or_null(marker) as Node3D
+	if spot == null:
+		return
+	var c: PlayableCharacter = scene.instantiate()
+	c.puppet = true
+	c.position = spot.position
+	level.add_child(c)
+	c.place_at(spot.position)
+	c.set_facing(PI * 0.85)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await RenderingServer.frame_post_draw

@@ -1,11 +1,10 @@
 extends Node3D
-## Game scene: loads the current level, wires the boy, Bud, camera and HUD
+## Game scene: loads the current level, wires Raff, Bud, camera and HUD
 ## together, and handles swapping, gears and finishing the level.
 
-const CREATOR_SCENE := "res://scenes/character_creator.tscn"
 const TITLE_SCENE := "res://scenes/title.tscn"
 
-@onready var boy: PlayableCharacter = $Boy
+@onready var raff: PlayableCharacter = $Raff
 @onready var bud: PlayableCharacter = $Bud
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var hud: GameHUD = $HUD
@@ -17,20 +16,16 @@ var active: PlayableCharacter
 var gears := 0
 var total_gears := 0
 var level_complete := false
-var _told_about_sniff := false
+var _told_about_scan := false
 
 
 func _ready() -> void:
 	_load_level()
 	Music.play(String(level_info.get("music", "level")))
 
-	# Dress the hero the way the player designed him.
-	(boy as Boy).apply_appearance(PlayerProfile.appearance)
-	boy.display_name = PlayerProfile.display_name()
-	_place(boy, "BoySpawn")
+	_place(raff, "RaffSpawn")
 	_place(bud, "BudSpawn")
 
-	hud.change_look_pressed.connect(_open_creator)
 	hud.play_again_pressed.connect(get_tree().reload_current_scene)
 	hud.title_pressed.connect(_open_title.bind(false))
 	hud.levels_pressed.connect(_open_title.bind(true))
@@ -38,13 +33,13 @@ func _ready() -> void:
 	for goal in get_tree().get_nodes_in_group("goal"):
 		goal.connect("reached", _on_goal_reached)
 
-	boy.partner = bud
-	bud.partner = boy
-	camera_rig.target = boy
-	var facing := boy.get_facing_direction()
+	raff.partner = bud
+	bud.partner = raff
+	camera_rig.target = raff
+	var facing := raff.get_facing_direction()
 	camera_rig.yaw = atan2(-facing.x, -facing.z)
 	camera_rig.snap_to_target()
-	_set_active(boy, false)
+	_set_active(raff, false)
 
 	for gear in get_tree().get_nodes_in_group("gears"):
 		total_gears += 1
@@ -86,20 +81,16 @@ func _show_controls_hint() -> void:
 	if level_id != Levels.LIST[0]["id"]:
 		return
 	if DisplayServer.is_touchscreen_available():
-		hud.show_hint("Left side: move   •   JUMP: jump (twice to double-jump)   •   SWAP: play as Bud", 6.0)
+		hud.show_hint("Left side: move   •   JUMP, twice for a double jump   •   PUNCH   •   SWAP to Bud", 6.0)
 	else:
-		hud.show_hint("Move: WASD / Left stick   •   Jump: Space / A   •   Swap to Bud: Tab / Y", 6.0)
+		hud.show_hint("Move: WASD / left stick   •   Jump: Space / A   •   Punch: X / Shift   •   Swap: Tab / Y", 6.0)
 
 
 func _process(_delta: float) -> void:
 	if level_complete:
 		return
 	if Input.is_action_just_pressed("switch_character"):
-		_set_active(bud if active == boy else boy, true)
-
-
-func _open_creator() -> void:
-	get_tree().change_scene_to_file(CREATOR_SCENE)
+		_set_active(bud if active == raff else raff, true)
 
 
 func _open_title(show_levels: bool) -> void:
@@ -119,17 +110,17 @@ func _play_next() -> void:
 
 func _set_active(character: PlayableCharacter, announce: bool) -> void:
 	active = character
-	boy.set_player_controlled(character == boy)
+	raff.set_player_controlled(character == raff)
 	bud.set_player_controlled(character == bud)
 	camera_rig.target = character
 	hud.set_active_character(character.display_name, character.hud_color)
 	var touch := hud.get_node_or_null("TouchControls")
 	if touch:
-		touch.call("set_ability", "SNIFF" if character == bud else "")
-	if announce and character == bud and not _told_about_sniff:
-		_told_about_sniff = true
-		var key := "SNIFF" if DisplayServer.is_touchscreen_available() else "X / Shift / gamepad X"
-		hud.show_hint("You're Bud! Press %s to sniff out hidden gears. Bud's paw also works special switches." % key, 5.0)
+		touch.call("set_ability", character.ability_label)
+	if announce and character == bud and not _told_about_scan:
+		_told_about_scan = true
+		var key := "SCAN" if DisplayServer.is_touchscreen_available() else "X / Shift / gamepad X"
+		hud.show_hint("Playing as Bud. %s sweeps for hidden gears, and his paw works the paw plates." % key, 5.0)
 	if announce:
 		character.celebrate()
 		Fx.sparkle(character, character.global_position + Vector3.UP * 0.6, character.hud_color, 16)
@@ -144,10 +135,10 @@ func _on_gear_collected(_by: Node3D) -> void:
 	hud.set_gears(gears, total_gears)
 	(bud as Bud).emote_happy(1.2)
 	if gears == total_gears:
-		hud.show_hint("You found every gear! Bud is SO proud of you!", 5.0)
+		hud.show_hint("That's every gear here.", 5.0)
 		Sfx.play("cheer", 1.0, 0.0, 0.0)
 		Sfx.play("bark", 1.0, 0.0, 0.08)
-		for c: PlayableCharacter in [boy, bud]:
+		for c: PlayableCharacter in [raff, bud]:
 			c.celebrate()
 			Fx.confetti(c, c.global_position + Vector3.UP, 50)
 
@@ -156,9 +147,9 @@ func _on_goal_reached(by: PlayableCharacter) -> void:
 	if level_complete:
 		return
 	level_complete = true
-	var other := bud if by == boy else boy
+	var other := bud if by == raff else raff
 	other._teleport_to_partner()
-	boy.frozen = true
+	raff.frozen = true
 	bud.frozen = true
 	Music.duck(3.0)
 	Sfx.play("fanfare", 1.0, 0.0, 0.0)
@@ -170,7 +161,7 @@ func _on_goal_reached(by: PlayableCharacter) -> void:
 
 	# A few rounds of happy jumps and confetti.
 	for i in 3:
-		for c: PlayableCharacter in [boy, bud]:
+		for c: PlayableCharacter in [raff, bud]:
 			c.celebrate()
 			Fx.confetti(c, c.global_position + Vector3.UP * 0.8, 35)
 		if i == 0:

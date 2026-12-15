@@ -1,10 +1,11 @@
 extends Area3D
-## Level goal: a toy flag pole with a spinning star. Reaching it with the
-## player-controlled character raises the flag and emits `reached`.
+## Level goal: a signal-orange pennant on a brass pole, topped by a spinning
+## brass star. Reaching it with the player-controlled character raises the
+## pennant and emits `reached`.
 
 signal reached(by: PlayableCharacter)
 
-@export var flag_color := Color(1.0, 0.4, 0.45)
+@export var flag_color := Palette.SIGNAL
 @export var pole_height := 3.2
 
 const SEGMENTS := 8
@@ -44,18 +45,19 @@ func _ready() -> void:
 	body.add_child(pole_cs)
 	add_child(body)
 
-	var chrome := Toon.make(Color(0.85, 0.88, 0.96), 0.0, 0.5, 1.2)
-	chrome.set_shader_parameter("gloss", 90.0)
-	_mesh(Toon.rounded_cylinder(0.6, 0.08, 0.03), Toon.make(Color(1.0, 0.65, 0.8)), Vector3(0, 0.04, 0))
-	_mesh(Toon.rounded_cylinder(0.5, 0.22, 0.09), Toon.make(Color(0.97, 0.97, 1.0), 0.05, 0.3, 0.8), Vector3(0, 0.15, 0))
-	_mesh(Toon.cylinder(0.06, 0.07, pole_height), chrome, Vector3(0, pole_height * 0.5, 0))
-	_mesh(Toon.sphere(0.1), chrome, Vector3(0, pole_height, 0))
+	var brass := Toon.world_metal(Palette.BRASS, 0.9)
+	_mesh(Toon.rounded_cylinder(0.6, 0.1, 0.03), Toon.world_metal(Palette.IRON, 0.4), Vector3(0, 0.05, 0))
+	_mesh(Toon.rounded_cylinder(0.42, 0.2, 0.06), Toon.world_metal(Palette.IRON.darkened(0.2), 0.4), Vector3(0, 0.2, 0))
+	_mesh(Toon.cylinder(0.44, 0.44, 0.05), brass, Vector3(0, 0.3, 0))
+	_mesh(Toon.cylinder(0.05, 0.07, pole_height), brass, Vector3(0, pole_height * 0.5, 0))
+	_mesh(Toon.sphere(0.09), brass, Vector3(0, pole_height, 0))
 
 	_star = Node3D.new()
 	_star.position.y = pole_height + 0.35
 	add_child(_star)
-	var gold := Toon.make(Color(1.0, 0.82, 0.25), 0.35, 0.4, 1.2)
+	var gold := Toon.make(Color(0.95, 0.72, 0.32), 0.35, 0.4, 1.2)
 	gold.set_shader_parameter("gloss", 80.0)
+	gold.set_shader_parameter("rim_color", Toon.SCENERY_RIM)
 	var star_mesh := MeshInstance3D.new()
 	star_mesh.mesh = Toon.star(0.3, 0.13, 0.1)
 	star_mesh.material_override = gold
@@ -65,8 +67,8 @@ func _ready() -> void:
 	_flag_root = Node3D.new()
 	_flag_root.position = Vector3(0.07, 0.75, 0)
 	add_child(_flag_root)
-	var cloth := Toon.make(flag_color, 0.08, 0.3, 0.5)
-	var stripe := Toon.make(Color(1, 1, 1), 0.1, 0.3, 0.5)
+	var cloth := Toon.make(flag_color, 0.12, 0.25, 0.2)
+	var stripe := Toon.make(Palette.CREAM, 0.08, 0.25, 0.2)
 	for i in SEGMENTS:
 		var seg := Node3D.new()
 		_flag_root.add_child(seg)
@@ -110,6 +112,6 @@ func _on_body_entered(body: Node3D) -> void:
 	tw.tween_property(self, "_wave", 1.6, 1.2)
 	_star.scale = Vector3.ONE * 1.8
 	tw.tween_property(_star, "scale", Vector3.ONE * 1.2, 0.6).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	Fx.sparkle(self, _star.global_position, Color(1.0, 0.9, 0.4), 30)
-	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, Color(1.0, 0.85, 0.4), 3.5)
+	Fx.sparkle(self, _star.global_position, Palette.BULB, 30)
+	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, Palette.SIGNAL, 3.5)
 	reached.emit(body)

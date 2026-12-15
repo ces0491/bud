@@ -1,28 +1,37 @@
 # Bud — handoff notes
 
-Toy-box 3D co-op platformer: a boy the player designs and his robot dog Bud, swapped between to solve puzzles. Godot 4.7, GDScript, Mobile renderer, with all art, sound and music generated in code. README.md covers controls, layout, autoloads, level pieces, adding a level and code conventions. This file holds what the README doesn't.
+3D co-op platformer: Raff, a young scavenger, and Bud, a robot dog who ran away from a travelling sky carnival called the Stormfair, swapped between to solve puzzles. Godot 4.7, GDScript, Mobile renderer, with all art, sound and music generated in code apart from the two character models. README.md covers controls, layout, autoloads, level pieces, the dev scenes, adding a level and code conventions. This file holds what the README doesn't.
 
 ## State (2026-12-15)
 
-- Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows the same day. 12 commits on main so far.
-- Two playable levels: Toy Sky Island and Toy Workshop. Candy Clouds and Sunny Beach are in `Levels.LIST` with an empty `scene`, so they show as "Coming soon".
-- The title, character creator and game scenes run without script errors on desktop.
-- No automated tests, CI or export presets yet.
+- Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows. Steps 1 and 2 of the redesign are on main. Ces checked step 1 in Xogot; step 2 hasn't been run there yet.
+- Two playable levels: Lantern Rock (id `sky`) and The Engine Yard (id `workshop`). The Midway and The Big Top are in `Levels.LIST` with an empty `scene`, so they show as "Coming soon". Saved progress is keyed by id, so ids stay fixed when a level is renamed.
+- The title, game and showcase scenes run without script errors on desktop, and `dev/mechanics_test.tscn` passes its 11 checks.
+- No CI or export presets yet.
 - Remote: public repo github.com/ces0491/bud (origin). Ces confirms before each commit and push.
 
-## Redesign in progress
+## Redesign
 
 Ces found the game too young-looking and the characters generic, and approved a new direction on 2026-12-14:
 
 - **The Stormfair:** a travelling carnival riding a storm between sky islands, hoovering up anything shiny. Dusk palette (indigo and teal skies, brass, signal orange, carnival neon) with proper darks.
 - **Raff** replaces the player-designed Boy as an authored hero: a 12-year-old scavenger who works alone, with a flight jacket, long orange scarf and a salvaged brass gauntlet (punch now; ground slam and throwing Bud later). Smirks by default.
-- **Bud** is the carnival's escaped "Amazing Mechanical Mutt": lunchbox body, TV-screen face, radar-dish ear, spring leg, cable tail. His scan replaces the sniff.
+- **Bud** is the carnival's escaped "Amazing Mechanical Mutt": lunchbox body, TV-screen face, radar-dish ear, spring leg, cable tail. His scan replaced the sniff.
 - **The Barker**, the ringmaster, wants his star attraction back. Gears become Bud's missing parts, each restoring an ability; Raff's arc runs from working alone to relying on Bud.
 - Tone: carnival-and-scrap decor, chunkier font, drier copy with no exclamation marks, music with a swung beat and minor-key turns.
 
-The order: (1) character showcase for Ces to review, (2) Raff into the game, creator removed (outfits could return as unlockables), world, UI, copy and music pass, (3) story and parts-as-upgrades. Step 1 is built: `scenes/dev/showcase.tscn`, Raff in `raff.gd`, Bud rebuilt in `bud.gd` with `BudScreen`, and the Bud colour option removed from the creator and profile. Nothing in steps 2 and 3 starts until Ces has reviewed the showcase renders. The Boy and the creator stay in the game until then.
+The order:
 
-Both characters were first built from primitives like the rest of the game. At Ces's request both were remade as modelled meshes on 2026-12-15: `tools/blender/raff.py` and `bud.py` build skinned models with the shared helpers in `modelkit.py`, `models/raff.glb` and `models/bud.glb` are the exports, and `ModelRig` lets `raff.gd` and `bud.gd` animate them through pivot nodes. Ces still has to sign off the look and check that the models load in Xogot, which hasn't been tried.
+1. Character showcase (`scenes/dev/showcase.tscn`). Done and pushed.
+2. Raff into the game, the Boy and the creator removed (outfits could return as unlockables), then the world, UI, copy and music pass. Built 2026-12-15, waiting on Ces's review and a check in Xogot:
+   - Both levels redressed with `Platform` finishes and new decor in `scripts/level/decor/`, on a storm-cloud sea (`cloud_sea.gdshader`) with the Stormfair on the horizon (`big_top.gd`).
+   - Scrap crates (Raff's punch), a high striker, paw plates for Bud only, an iron portcullis and a carnival drum as the bounce pad.
+   - Title screen rebuilt as a carnival stage; UI restyled through `UiStyle` (dark cards with brass borders, condensed bold font).
+   - Levels renamed and stories, tips and hints rewritten in the drier voice.
+   - Music rewritten as one swung A-minor tune in three arrangements; new sounds for scan, smash and bell.
+3. Story and parts-as-upgrades. Not started.
+
+Both characters are modelled meshes: `tools/blender/raff.py` and `bud.py` build skinned models with the shared helpers in `modelkit.py`, `models/raff.glb` and `models/bud.glb` are the exports, and `ModelRig` lets `raff.gd` and `bud.gd` animate them through pivot nodes.
 
 ## Working across iPad and desktop
 
@@ -48,7 +57,14 @@ Start-Process $env:GODOT -ArgumentList '--path','.','--resolution','1280x800','-
 Select-String -Path $err -Pattern 'SCRIPT ERROR|^ERROR|^WARNING'
 ```
 
-Do the same for `title.tscn`, `character_creator.tscn` and `dev/showcase.tscn`. Any of them can log the audio leak at exit described under Gotchas, depending on whether a sound is playing when it quits. Run directly, `main.tscn` plays the profile's current level (`sky` with no saved profile).
+Do the same for `title.tscn` and `dev/showcase.tscn`. Any of them can log the audio leak at exit described under Gotchas, depending on whether a sound is playing when it quits; `title.tscn` usually does, because its music is ready within about a second. Run directly, `main.tscn` plays the profile's current level (`sky` with no saved profile).
+
+The mechanics test runs headless and exits with code 1 on any failure. The level tour has to run windowed:
+
+```powershell
+& $env:GODOT --headless --path . res://scenes/dev/mechanics_test.tscn
+Start-Process $env:GODOT -ArgumentList '--path','.','--resolution','1280x720','--quit-after','1200','res://scenes/dev/level_tour.tscn','--',"--shots=$env:TEMP\bud-tour" -NoNewWindow -Wait
+```
 
 To render review stills and clips from the showcase (see the README), cap the run with `--quit-after`. The capture is a coroutine, and a script error inside it stops the coroutine without quitting, so the window otherwise stays open forever. Stills alone take a few seconds; the full set of clips is about 1,800 frames.
 
@@ -68,7 +84,7 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 
 ## Gotchas
 
-- `rebuild_visual()` frees a character's visual and calls `_build_visual()` again; the creator does this to the Boy. Any array of parts that `_build_visual()` fills has to be cleared at its start, or it keeps the freed nodes and `_animate()` errors every frame. Bud's `_legs`, `_tail`, `_jets` and `_flames`, Raff's `_scarf`, `_eyes`, `_eye_meshes`, `_xeyes` and `_mouths`, and Boy's `_eyes` all do this.
+- `rebuild_visual()` frees a character's visual and calls `_build_visual()` again. Nothing calls it since the creator went, but outfits would. Any array of parts that `_build_visual()` fills has to be cleared at its start, or it keeps the freed nodes and `_animate()` errors every frame. Bud's `_legs`, `_tail`, `_jets` and `_flames`, and Raff's `_scarf`, `_eyes`, `_eye_meshes`, `_xeyes` and `_mouths` all do this.
 - On the Windows machine (Intel graphics), Vulkan crashed in the first three runs of the project on 2026-12-14: an access violation in `vulkan-1.dll`, then out-of-memory errors and failed pipeline creation. It then ran clean 18 times in a row and the editor opened on it. Cause unknown. If the editor or game crashes on startup, add `--rendering-driver d3d12`, which runs the Mobile renderer and hasn't crashed.
 - Primitive characters: a cone seen tip-on reads as a dot, so spikes should point up, out or back.
 - Each model script's joints are the only copy of that character's joint positions. `raff.gd` and `bud.gd` get pivots from `ModelRig.joint()` and meshes from `ModelRig.mesh()`, so moving a joint means editing the script and rebuilding. `bud.py` also reads `SCREEN_SIZE` from `bud.gd` to size the bezel.
@@ -78,4 +94,10 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 - `mathutils` vectors hold single-precision floats, so arithmetic on them rounds. Weight functions that need exact values, like `chain()`, work in Python floats.
 - Blender material names in a model script must match the keys of the material dict in that character's `_build_visual()`. A name with no match keeps Blender's preview colour.
 - Don't pipe Godot's output into a command that stops reading early (`Select-Object -First`, `head`). That kills Godot mid-write and can leave `*.tmp` files next to imported resources.
+- A script can't declare a member with the same name as a property of the native class it extends. `var color` in a script extending `CPUParticles3D` fails to parse with "Member "color" redefined", which is why `floating_motes.gd` uses `ember_color`.
+- `toon.gdshader` applies its `shade_tint` band only to directional lights (`LIGHT_IS_DIRECTIONAL`). Omni and spot lights use their attenuation instead; with the band, a lamp lit a hard-edged sphere.
+- The toon shader's rim light swamps thin meshes like grass blades, which come out nearly white. Set rim to 0 for them, as `scrub_patch.gd` does.
+- A large flat `Toon.world_metal` surface catches one big sun highlight. Floors use `Toon.make_surface`, which is matte.
+- The camera's SpringArm collides with layer 1, so solid decor beside a path pulls the camera in. Give decor collision only where characters should bump into it.
+- Value noise lines up into squares unless each octave is rotated, as `TURN` does in `cloud_sea.gdshader`.
 - Quitting while a sound is playing (closing the window, or `--quit-after`) logs "2 ObjectDB instances were leaked at exit" for an `AudioStreamWAV` and its playback. It only happens at exit. The game has no quit path of its own that could release audio first.
