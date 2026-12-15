@@ -1,49 +1,74 @@
 class_name Bud
 extends PlayableCharacter
-## Bud the robot dog: small, quick, fits through tiny gaps and can hover
-## by holding Jump in the air. Built like a glossy collectible toy:
-## panelled shell over a dark core, chrome joints and a screen face.
+## Bud: a stray robot dog who ran away from the Stormfair, where he was the
+## "Amazing Mechanical Mutt". Patched together from carnival scrap: a lunchbox
+## body, an old TV for a head, a radar-dish ear, a spring for one back leg and
+## a frayed cable for a tail. Small and quick, he fits through tiny gaps,
+## hovers on two soup-can jets while Jump is held, and sniffs out hidden gears.
 
-@export var shell_color := Color(0.97, 0.97, 1.0)
-@export var accent_color := Color(1.0, 0.6, 0.2)
-@export var eye_color := Color(0.3, 0.95, 1.0)
+const PAINT := Color(0.72, 0.2, 0.17)
+const CREAM := Color(0.93, 0.86, 0.7)
+const PLASTIC := Color(0.84, 0.79, 0.66)
+const BEZEL := Color(0.14, 0.14, 0.17)
+const IRON := Color(0.3, 0.32, 0.37)
+const CHROME := Color(0.78, 0.8, 0.86)
+const RUBBER := Color(0.11, 0.11, 0.13)
+const RUST := Color(0.48, 0.27, 0.15)
+const BRASS := Color(0.86, 0.63, 0.27)
+const SCREEN_GLOW := Color(0.35, 0.95, 1.0)
+## The face screen inside the TV's bezel. tools/blender/bud.py reads this to
+## size the bezel, so rebuild the model after changing it.
+const SCREEN_SIZE := Vector2(0.24, 0.18)
+const MODEL := preload("res://models/bud.glb")
 
-const CORE_COLOR := Color(0.2, 0.22, 0.3)
-const CHROME_COLOR := Color(0.78, 0.82, 0.92)
-const VISOR_COLOR := Color(0.05, 0.07, 0.16)
+const SNIFF_RADIUS := 8.0
+const AUTO_SNIFF_RADIUS := 3.5
+const FIDGETS: Array[String] = ["scratch", "chase", "glitch"]
 
+var _rig: ModelRig
 var _body: Node3D
 var _head: Node3D
 var _head_look: Node3D
-var _ear_l: Node3D
-var _ear_r: Node3D
-var _tail: Node3D
+var _screen: BudScreen
+var _dish: Node3D
+var _dish_axis := Vector3.UP
+var _dish_angle := 0.0
+var _flap: Node3D
+## Front-left, front-right, back-left (the spring), back-right.
 var _legs: Array[Node3D] = []
-var _jets: Array[MeshInstance3D] = []
+var _tail: Array[Node3D] = []
+var _plug: Node3D
+var _jets: Array[Node3D] = []  # joints at the nozzles, scaled to flicker
+var _flames: Array[MeshInstance3D] = []
 var _trail: CPUParticles3D
-var _eyes: Array[Node3D] = []
-var _eyes_open: Array[Node3D] = []
-var _eyes_happy: Array[Node3D] = []
+## Hip height, used as the pivot when Bud sits, rears up or topples over.
+var _hip_y := 0.33
+
 var _trot := 0.0
+var _pitch := 0.0
+var _roll := 0.0
+var _lift := 0.0
+var _turn := 0.0
+var _pivot_z := 0.0
 var _blink_timer := 1.5
 var _blink_left := 0.0
 var _happy_left := 0.0
 var _idle_time := 0.0
 var _look_timer := 1.0
 var _look_target := Vector2.ZERO  # x = yaw, y = tilt
-var _ear_twitch := 0.0
-var _sniff_left := 0.0
+var _fidget := ""
+var _fidget_time := 0.0
+var _fidget_timer := 4.0
+var _spark_timer := 0.0
+var _action_seen := ""
 var _sniff_cooldown := 0.0
 var _auto_sniff_timer := 0.0
-
-const SNIFF_RADIUS := 8.0
-const AUTO_SNIFF_RADIUS := 3.5
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
 	_sniff_cooldown = maxf(_sniff_cooldown - delta, 0.0)
-	if frozen:
+	if frozen or puppet:
 		return
 	if player_controlled:
 		if Input.is_action_just_pressed("ability"):
@@ -55,11 +80,14 @@ func _physics_process(delta: float) -> void:
 			_auto_sniff_timer = 0.4
 			for gear: Node3D in get_tree().get_nodes_in_group("hidden_gears"):
 				if global_position.distance_to(gear.global_position) <= AUTO_SNIFF_RADIUS:
-					_sniff_left = 0.7
 					gear.call("reveal")
 					emote_happy(1.5)
 					Sfx.play("bark", 1.0, 0.0, 0.08)
 					get_tree().call_group("hud", "show_hint", "Bud sniffed out a hidden gear!", 2.5)
+
+
+func signature() -> void:
+	sniff()
 
 
 ## Big sniff wave: reveals hidden gears nearby, or shows a sparkly trail
@@ -68,9 +96,9 @@ func sniff() -> void:
 	if _sniff_cooldown > 0.0:
 		return
 	_sniff_cooldown = 1.0
-	_sniff_left = 0.8
+	play_action("signature", 1.2)
 	Sfx.play("sniff", 1.0)
-	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, eye_color, SNIFF_RADIUS * 2.0)
+	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, SCREEN_GLOW, SNIFF_RADIUS * 2.0)
 	var found := false
 	var nearest: Node3D = null
 	var nearest_dist := INF
@@ -98,7 +126,7 @@ func _sparkle_trail(target: Vector3) -> void:
 	var steps := mini(int(dir.length() / 1.5), 10)
 	for i in range(1, steps + 1):
 		var p := start + dir.normalized() * 1.5 * i
-		get_tree().create_timer(0.08 * i).timeout.connect(func() -> void: Fx.sparkle(self, p, eye_color, 5))
+		get_tree().create_timer(0.08 * i).timeout.connect(func() -> void: Fx.sparkle(self, p, SCREEN_GLOW, 5))
 
 
 ## Bud's screen shows happy ^ ^ eyes for a moment.
@@ -119,114 +147,52 @@ func bounce(strength: float) -> void:
 # --- Build ---------------------------------------------------------------------
 
 func _build_visual(root: Node3D) -> void:
-	var shell := _glossy(shell_color, 0.05, 0.35, 0.9, 60.0)
-	var accent := _glossy(accent_color, 0.08, 0.3, 0.8, 50.0)
-	var core := Toon.make(CORE_COLOR, 0.0, 0.1, 0.3)
-	var chrome := _glossy(CHROME_COLOR, 0.0, 0.6, 1.2, 90.0)
-	var visor := _glossy(VISOR_COLOR, 0.0, 0.35, 1.4, 120.0)
-	var gold := _glossy(Color(1.0, 0.82, 0.3), 0.1, 0.4, 1.2, 80.0)
-	var screw := Toon.make(Color(0.55, 0.58, 0.68), 0.0, 0.2, 0.8)
-	var eyes := Toon.glow(eye_color)
-	var bulb := Toon.glow(accent_color)
-
-	_body = _pivot(root, Vector3.ZERO)
-
-	# Torso: dark core peeking through seams between shell panels.
-	_part(_body, Toon.rounded_box(Vector3(0.34, 0.3, 0.6), 0.12), core, Vector3(0, 0.43, 0))
-	_part(_body, Toon.rounded_box(Vector3(0.38, 0.34, 0.22), 0.13), shell, Vector3(0, 0.44, 0.2))
-	_part(_body, Toon.rounded_box(Vector3(0.365, 0.325, 0.12), 0.1), accent, Vector3(0, 0.44, 0.02))
-	_part(_body, Toon.rounded_box(Vector3(0.38, 0.34, 0.24), 0.13), shell, Vector3(0, 0.44, -0.17))
-	_jets.clear()
-	for side: float in [-1.0, 1.0]:
-		# Side badge and panel screws.
-		_part(_body, Toon.rounded_cylinder(0.055, 0.02, 0.008, 20, 2), accent, Vector3(0.19 * side, 0.45, 0.2), Vector3.ONE, Vector3(0, 0, PI / 2))
-		for z: float in [0.28, 0.12, -0.08, -0.26]:
-			_part(_body, Toon.sphere(0.012), screw, Vector3(0.188 * side, 0.55, z))
-		# Thruster pods with glowing exhaust rings.
-		_part(_body, Toon.capsule(0.065, 0.24), chrome, Vector3(0.22 * side, 0.5, -0.13), Vector3.ONE, Vector3(PI / 2, 0, 0))
-		_part(_body, Toon.rounded_cylinder(0.05, 0.02, 0.008, 16, 2), bulb, Vector3(0.22 * side, 0.5, -0.255), Vector3.ONE, Vector3(PI / 2, 0, 0))
-		var jet := _part(_body, Toon.cylinder(0.06, 0.0, 0.26), Toon.glow(eye_color, 0.8), Vector3(0.22 * side, 0.31, -0.13))
-		jet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		jet.visible = false
-		_jets.append(jet)
-
-	# Collar with a gold name tag.
-	var collar := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.11
-	ring.outer_radius = 0.15
-	collar.mesh = ring
-	collar.material_override = accent
-	collar.position = Vector3(0, 0.58, 0.27)
-	collar.rotation.x = 0.5
-	_body.add_child(collar)
-	_part(_body, Toon.rounded_cylinder(0.04, 0.015, 0.006, 16, 2), gold, Vector3(0, 0.49, 0.37), Vector3.ONE, Vector3(PI / 2 - 0.3, 0, 0))
-
-	# Legs: front-left, front-right, back-left, back-right. Segmented with chrome joints.
+	var m := {
+		"paint": Toon.cloth(PAINT, 0.3),
+		"cream": Toon.cloth(CREAM, 0.25),
+		"plastic": Toon.cloth(PLASTIC, 0.35),
+		"bezel": Toon.cloth(BEZEL, 0.3),
+		"iron": Toon.metal(IRON, 0.6),
+		"chrome": Toon.metal(CHROME),
+		"rubber": Toon.cloth(RUBBER, 0.1),
+		"rust": Toon.cloth(RUST, 0.05),
+		"brass": Toon.metal(BRASS, 0.8),
+		"glow": Toon.glow(SCREEN_GLOW),
+		"jet": Toon.glow(SCREEN_GLOW, 0.8),
+	}
+	# The model and its skeleton come from tools/blender/bud.py; the rig
+	# gives every bone a pivot for the animation code below to move.
+	_rig = ModelRig.new()
+	_rig.build(root, MODEL, m)
+	_body = _rig.joint("body")
+	_head = _rig.joint("head")
+	_head_look = _rig.joint("head_look")
+	_dish = _rig.joint("dish")
+	_dish_axis = _rig.joint("dish_tip").position.normalized()
+	_flap = _rig.joint("flap")
+	_plug = _rig.joint("plug")
 	_legs.clear()
-	for pos: Vector3 in [Vector3(0.15, 0.3, 0.2), Vector3(-0.15, 0.3, 0.2), Vector3(0.15, 0.3, -0.2), Vector3(-0.15, 0.3, -0.2)]:
-		var leg := _pivot(_body, pos)
-		_part(leg, Toon.sphere(0.06), chrome, Vector3.ZERO)
-		_part(leg, Toon.rounded_box(Vector3(0.1, 0.15, 0.1), 0.045), shell, Vector3(0, -0.08, 0))
-		_part(leg, Toon.capsule(0.038, 0.12), core, Vector3(0, -0.18, 0))
-		_part(leg, Toon.rounded_box(Vector3(0.12, 0.07, 0.15), 0.033), accent, Vector3(0, -0.255, 0.02))
-		_legs.append(leg)
+	for leg_name: String in ["leg_fl", "leg_fr", "leg_bl", "leg_br"]:
+		_legs.append(_rig.joint(leg_name))
+	_hip_y = _legs[0].position.y
+	_tail.clear()
+	var i := 0
+	while _rig.has_joint("tail%d" % i):
+		_tail.append(_rig.joint("tail%d" % i))
+		i += 1
+	_jets.clear()
+	_flames.clear()
+	for side: String in ["l", "r"]:
+		_jets.append(_rig.joint("jet_" + side))
+		var flame := _rig.mesh("jet_%s_mesh" % side)
+		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flame.visible = false
+		_flames.append(flame)
 
-	# Head: rounded helmet with a glossy screen face and a muzzle.
-	_head = _pivot(_body, Vector3(0, 0.62, 0.3))
-	_head_look = _pivot(_head, Vector3.ZERO)
-	_part(_head_look, Toon.sphere(0.075), chrome, Vector3(0, -0.07, -0.05))
-	_part(_head_look, Toon.rounded_box(Vector3(0.42, 0.34, 0.36), 0.15), shell, Vector3(0, 0.04, 0.02))
-	_part(_head_look, Toon.rounded_box(Vector3(0.43, 0.06, 0.3), 0.03), accent, Vector3(0, 0.2, -0.02))
-	_part(_head_look, Toon.rounded_box(Vector3(0.34, 0.21, 0.06), 0.05), visor, Vector3(0, 0.06, 0.185))
-	var glare := _part(_head_look, Toon.rounded_box(Vector3(0.035, 0.13, 0.004), 0.0015, 1), Toon.glow(Color.WHITE, 0.3), Vector3(-0.115, 0.08, 0.217))
-	glare.rotation.z = -0.5
-	glare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_part(_head_look, Toon.rounded_box(Vector3(0.2, 0.11, 0.12), 0.05), shell, Vector3(0, -0.1, 0.2))
-	_part(_head_look, Toon.sphere(0.035), visor, Vector3(0, -0.065, 0.262), Vector3(1.3, 1.0, 1.0))
-
-	# Screen eyes: an open "pill" and a happy ^ shape, swapped by mood.
-	_eyes.clear()
-	_eyes_open.clear()
-	_eyes_happy.clear()
-	for side: float in [-1.0, 1.0]:
-		var eye := _pivot(_head_look, Vector3(0.075 * side, 0.06, 0.218))
-		var open := _pivot(eye, Vector3.ZERO)
-		_part(open, Toon.capsule(0.03, 0.1), eyes, Vector3.ZERO, Vector3(1.0, 1.0, 0.3))
-		var happy := _pivot(eye, Vector3(0, 0.005, 0))
-		_part(happy, Toon.capsule(0.017, 0.075), eyes, Vector3(-0.021, 0, 0), Vector3(1.0, 1.0, 0.3), Vector3(0, 0, -0.8))
-		_part(happy, Toon.capsule(0.017, 0.075), eyes, Vector3(0.021, 0, 0), Vector3(1.0, 1.0, 0.3), Vector3(0, 0, 0.8))
-		happy.visible = false
-		_eyes.append(eye)
-		_eyes_open.append(open)
-		_eyes_happy.append(happy)
-
-	# Floppy ear panels on chrome hinges.
-	_ear_l = _pivot(_head_look, Vector3(0.21, 0.13, 0))
-	_ear_r = _pivot(_head_look, Vector3(-0.21, 0.13, 0))
-	for ear: Node3D in [_ear_l, _ear_r]:
-		_part(ear, Toon.rounded_cylinder(0.045, 0.03, 0.01, 16, 2), chrome, Vector3.ZERO, Vector3.ONE, Vector3(0, 0, PI / 2))
-		_part(ear, Toon.rounded_box(Vector3(0.06, 0.22, 0.14), 0.03), accent, Vector3(0, -0.1, 0))
-
-	# Antenna.
-	_part(_head_look, Toon.cylinder(0.012, 0.016, 0.16), chrome, Vector3(0.08, 0.28, -0.08))
-	_part(_head_look, Toon.sphere(0.035), bulb, Vector3(0.08, 0.37, -0.08))
-
-	# Segmented waggy tail.
-	_tail = _pivot(_body, Vector3(0, 0.52, -0.3))
-	_tail.rotation.x = -0.6
-	_part(_tail, Toon.sphere(0.04), chrome, Vector3.ZERO)
-	_part(_tail, Toon.capsule(0.032, 0.14), core, Vector3(0, 0.08, 0))
-	_part(_tail, Toon.sphere(0.035), chrome, Vector3(0, 0.15, 0))
-	_part(_tail, Toon.sphere(0.055), bulb, Vector3(0, 0.22, 0))
-
+	_screen = BudScreen.new()
+	_screen.setup(SCREEN_SIZE, SCREEN_GLOW)
+	_rig.joint("screen").add_child(_screen)
 	_build_trail()
-
-
-func _glossy(color: Color, emission: float, rim: float, specular: float, gloss: float) -> ShaderMaterial:
-	var m := Toon.make(color, emission, rim, specular)
-	m.set_shader_parameter("gloss", gloss)
-	return m
 
 
 func _build_trail() -> void:
@@ -236,8 +202,8 @@ func _build_trail() -> void:
 	_trail.lifetime = 0.4
 	_trail.local_coords = false
 	var dot := SphereMesh.new()
-	dot.radius = 0.045
-	dot.height = 0.09
+	dot.radius = 0.04
+	dot.height = 0.08
 	dot.radial_segments = 8
 	dot.rings = 4
 	_trail.mesh = dot
@@ -248,7 +214,7 @@ func _build_trail() -> void:
 	_trail.material_override = trail_mat
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color(eye_color, 1.0), Color(1, 1, 1, 0)])
+	fade.colors = PackedColorArray([Color(SCREEN_GLOW, 1.0), Color(1, 1, 1, 0)])
 	_trail.color_ramp = fade
 	var shrink := Curve.new()
 	shrink.add_point(Vector2(0, 1))
@@ -262,7 +228,7 @@ func _build_trail() -> void:
 	_trail.initial_velocity_max = 2.5
 	_trail.gravity = Vector3.ZERO
 	_body.add_child(_trail)
-	_trail.position = Vector3(0, 0.3, -0.13)
+	_trail.position = (_jets[0].position + _jets[1].position) * 0.5
 
 
 # --- Animate -------------------------------------------------------------------
@@ -273,86 +239,238 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 	var grounded := is_on_floor()
 	_happy_left = maxf(_happy_left - delta, 0.0)
 	var happy := _happy_left > 0.0
+	if action != _action_seen:
+		_action_seen = action
+		_spark_timer = 0.0
+		if action == "ko":
+			_screen.glitch(0.5)
+			Fx.dust(self, global_position + Vector3.UP * 0.5, 8, true)
+		elif action == "victory":
+			Sfx.play("bark", 1.0, 0.0, 0.08)
 
-	if grounded:
-		_trot += delta * (5.0 + 12.0 * t)
-		var s := sin(_trot) * 0.9 * t
-		_legs[0].rotation.x = lerpf(_legs[0].rotation.x, s, k)
-		_legs[3].rotation.x = lerpf(_legs[3].rotation.x, s, k)
-		_legs[1].rotation.x = lerpf(_legs[1].rotation.x, -s, k)
-		_legs[2].rotation.x = lerpf(_legs[2].rotation.x, -s, k)
-		var hop := absf(sin(anim_time * 14.0)) * 0.03 if happy and t < 0.2 else 0.0
-		_body.position.y = lerpf(_body.position.y, absf(sin(_trot)) * 0.04 * t + hop, k)
-	else:
-		for i in _legs.size():
-			var target := -0.6 if i < 2 else 0.6
-			if is_hovering:
-				target *= 0.3
-			_legs[i].rotation.x = lerpf(_legs[i].rotation.x, target, k)
-		_body.position.y = lerpf(_body.position.y, 0.0, k)
+	# Pose targets; each state below overrides what it needs.
+	var lift := sin(anim_time * 3.0) * 0.006
+	var pitch := 0.0
+	var roll := 0.0
+	var pivot_z := 0.0
+	var legs: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var spring := 1.0
+	var nod := 0.0
+	var ear := 0.35
+	var dish_speed := 1.2
+	var wag_speed := 10.0
+	var wag_size := 0.45
+	var tail_lift := 0.5
+	var face := "happy" if happy else "open"
+	var look_px := Vector2.ZERO
 
-	# Curious idle: look around, tilt head, twitch an ear.
-	if grounded and t < 0.1:
-		_idle_time += delta
-	else:
-		_idle_time = 0.0
-	_look_timer -= delta
-	if _look_timer <= 0.0:
-		_look_timer = randf_range(1.2, 3.0)
-		if _idle_time > 1.0:
-			_look_target = Vector2(randf_range(-0.6, 0.6), randf_range(-0.3, 0.3) if randf() < 0.5 else 0.0)
-			if randf() < 0.4:
-				_ear_twitch = 0.25
+	_update_fidget(delta, grounded and t < 0.1 and action == "" and not hold_still)
+	if action == "signature":
+		# Scan: sit, dish spinning, radar on the screen.
+		pivot_z = 0.15
+		pitch = -0.28
+		legs[0] = Vector3(-0.25, 0, 0)
+		legs[1] = Vector3(-0.25, 0, 0)
+		legs[2] = Vector3(-1.0, 0, 0.1)
+		legs[3] = Vector3(-1.0, 0, -0.1)
+		spring = 0.8
+		nod = -0.25
+		ear = 0.1
+		dish_speed = 28.0
+		tail_lift = 0.9
+		wag_speed = 4.0
+		face = "scan"
+	elif action == "victory":
+		var a := action_time
+		face = "happy"
+		wag_speed = 30.0
+		wag_size = 0.9
+		tail_lift = 1.0
+		if a < 0.25:
+			lift = -0.05
+		elif a < 1.5:
+			# Up on his back legs, front paws going, plug sparking.
+			pivot_z = -0.16
+			pitch = -1.05
+			lift = 0.03 + absf(sin(a * 9.0)) * 0.05
+			legs[0] = Vector3(-0.9 + sin(a * 22.0) * 0.6, 0, 0)
+			legs[1] = Vector3(-0.9 - sin(a * 22.0) * 0.6, 0, 0)
+			legs[2] = Vector3(0.95, 0, 0.05)
+			legs[3] = Vector3(0.95, 0, -0.05)
+			spring = 0.75 + absf(sin(a * 9.0)) * 0.35
+			nod = 0.5
+			ear = 1.2
+			_spark_timer -= delta
+			if _spark_timer <= 0.0:
+				_spark_timer = 0.18
+				Fx.sparkle(self, _plug.global_position, Color(1.0, 0.85, 0.4), 6)
+	elif action == "ko":
+		var a := action_time
+		if a < 1.9:
+			# Over on his side, legs stiff, screen dead.
+			roll = 1.9
+			lift = -0.13
+			for i in 4:
+				var jitter := sin(anim_time * 37.0 + i * 1.7) * 0.08 if fmod(a, 0.7) < 0.15 else 0.0
+				legs[i] = Vector3((-0.35 if i < 2 else 0.35) + jitter, 0, 0)
+			spring = 1.15
+			nod = 0.1
+			ear = 1.4
+			wag_size = 0.0
+			tail_lift = -0.2
+			face = "dizzy" if a < 0.55 else "nosignal"
 		else:
+			face = "blink"
+			roll = sin(a * 30.0) * 0.12
+	elif not grounded:
+		if is_hovering:
+			for i in 4:
+				legs[i] = Vector3(0.35 if i < 2 else -0.35, 0, 0)
+			ear = 1.3 + sin(anim_time * 30.0) * 0.2
+			face = "wide"
+			look_px = Vector2(0, 1)
+		elif velocity.y > 0.0:
+			legs[0] = Vector3(-0.8, 0, 0)
+			legs[1] = Vector3(-0.7, 0, 0)
+			legs[2] = Vector3(0.8, 0, 0)
+			legs[3] = Vector3(0.7, 0, 0)
+			spring = 1.25
+			ear = 1.1
+			face = "wide"
+		else:
+			legs[0] = Vector3(-0.3, 0, 0.1)
+			legs[1] = Vector3(-0.3, 0, -0.1)
+			legs[2] = Vector3(0.35, 0, 0.1)
+			legs[3] = Vector3(0.35, 0, -0.1)
+			ear = 1.0
+			face = "open"
+			look_px = Vector2(0, 2)
+		tail_lift = 1.0
+	elif t > 0.08:
+		# Gallop: front pair, then back pair; the spring leg takes the landing.
+		_trot += delta * (6.0 + 12.0 * t)
+		var f := sin(_trot) * 0.85 * t
+		var b := sin(_trot + PI * 0.85) * 0.85 * t
+		legs[0] = Vector3(f, 0, 0)
+		legs[1] = Vector3(sin(_trot - 0.35) * 0.85 * t, 0, 0)
+		legs[2] = Vector3(b, 0, 0)
+		legs[3] = Vector3(sin(_trot + PI * 0.85 - 0.35) * 0.85 * t, 0, 0)
+		spring = 1.0 - maxf(0.0, -sin(_trot + PI * 0.85)) * 0.25 * t
+		pitch = sin(_trot) * 0.08 * t
+		lift = absf(sin(_trot)) * 0.05 * t
+		ear = 0.9 + sin(_trot * 2.0) * 0.2
+		wag_speed = 22.0
+		tail_lift = 0.2
+		face = "happy" if happy else ("wide" if t > 0.7 else "open")
+	else:
+		# Idle: look about, twitch the flap ear, the odd fidget.
+		_idle_time += delta
+		_look_timer -= delta
+		if hold_still:
 			_look_target = Vector2.ZERO
-	if _idle_time <= 1.0:
-		_look_target = Vector2.ZERO
+		elif _look_timer <= 0.0:
+			_look_timer = randf_range(1.2, 3.0)
+			_look_target = Vector2(randf_range(-0.6, 0.6), randf_range(-0.25, 0.25) if randf() < 0.5 else 0.0) if _idle_time > 1.0 else Vector2.ZERO
+		look_px = Vector2(_look_target.x * 4.0, -_look_target.y * 4.0)
+		match _fidget:
+			"scratch":
+				pivot_z = 0.15
+				pitch = -0.22
+				legs[2] = Vector3(-1.55 + sin(_fidget_time * 28.0) * 0.25, 0, 0.35)
+				spring = 1.0 + sin(_fidget_time * 28.0) * 0.18
+				legs[3] = Vector3(-0.6, 0, 0)
+				_look_target = Vector2(0.3, 0.35)
+				face = "happy"
+				wag_speed = 18.0
+			"chase":
+				_turn += delta * 9.0
+				_trot += delta * 14.0
+				for i in 4:
+					legs[i] = Vector3(sin(_trot + i * 1.6) * 0.5, 0, 0)
+				face = "wide"
+				wag_speed = 30.0
+				wag_size = 0.8
+			"glitch":
+				face = "dizzy"
+				nod = sin(_fidget_time * 40.0) * 0.12
+
+	if _fidget != "chase":
+		_turn = lerp_angle(_turn, 0.0, k)
+	if t > 0.08 or not grounded or action != "":
+		_idle_time = 0.0
+		if action == "":
+			_look_target = Vector2.ZERO
+
+	# Body: pitch and roll about the hips so the feet stay planted.
+	_pitch = lerpf(_pitch, pitch, k)
+	_roll = lerpf(_roll, roll, k * 0.8)
+	_lift = lerpf(_lift, lift, k)
+	_pivot_z = lerpf(_pivot_z, pivot_z, k)
+	var basis := Basis.from_euler(Vector3(_pitch, _turn, _roll))
+	var pivot := Vector3(0, lerpf(_hip_y, 0.43, clampf(absf(_roll), 0.0, 1.0)), _pivot_z)
+	_body.transform = Transform3D(basis, pivot - basis * pivot + Vector3(0, _lift, 0))
+
+	for i in 4:
+		_drive(_legs[i], legs[i], k)
+	_legs[2].scale.y = lerpf(_legs[2].scale.y, spring, k)
+
 	var kl := 1.0 - exp(-6.0 * delta)
+	_head.rotation.x = lerpf(_head.rotation.x, nod, k)
 	_head_look.rotation.y = lerpf(_head_look.rotation.y, _look_target.x, kl)
 	_head_look.rotation.z = lerpf(_head_look.rotation.z, _look_target.y, kl)
+	_flap.rotation.z = lerpf(_flap.rotation.z, -ear, k)
+	_dish_angle = wrapf(_dish_angle + dish_speed * delta, 0.0, TAU)
+	_dish.basis = Basis(_dish_axis, _dish_angle)
 
-	var look := -0.15 if velocity.y > 2.0 else sin(anim_time * 2.0) * 0.05
-	_sniff_left = maxf(_sniff_left - delta, 0.0)
-	if _sniff_left > 0.0:
-		look = 0.45 + sin(anim_time * 40.0) * 0.06
-	_head.rotation.x = lerpf(_head.rotation.x, look, k)
-
-	# Ears.
-	_ear_twitch = maxf(_ear_twitch - delta, 0.0)
-	var ear := 0.3 + sin(anim_time * 3.0) * 0.05
-	if not grounded:
-		ear = 1.3 + sin(anim_time * 30.0) * 0.2 if is_hovering else 1.2
-	elif happy:
-		ear = 0.7 + sin(anim_time * 18.0) * 0.15
-	var twitch := sin(_ear_twitch * 60.0) * 0.4 if _ear_twitch > 0.0 else 0.0
-	_ear_l.rotation.z = lerpf(_ear_l.rotation.z, ear + twitch, k)
-	_ear_r.rotation.z = lerpf(_ear_r.rotation.z, -ear, k)
-
-	# Tail wags faster when happy or standing about.
-	var wag_speed := 24.0 if happy else (18.0 if t < 0.2 else 10.0)
-	var wag_size := 0.9 if happy else 0.7
-	_tail.rotation.y = sin(anim_time * wag_speed) * wag_size
+	# Tail: a wave runs down the cable.
+	for i in _tail.size():
+		var seg := _tail[i]
+		var wave := sin(anim_time * wag_speed - i * 0.7) * wag_size
+		var up := tail_lift * (0.5 if i == 0 else 0.12)
+		seg.rotation.y = lerpf(seg.rotation.y, wave * (0.35 if i == 0 else 0.25), k)
+		seg.rotation.x = lerpf(seg.rotation.x, up, k)
 
 	# Jets.
 	_trail.emitting = is_hovering
-	for jet in _jets:
-		jet.visible = is_hovering
+	for j in _jets.size():
+		_flames[j].visible = is_hovering
 		if is_hovering:
-			jet.scale = Vector3(1.0, 0.8 + randf() * 0.5, 1.0)
+			_jets[j].scale = Vector3(1.0, 0.8 + randf() * 0.5, 1.0)
 
-	# Eyes: blink, go wide while hovering, ^ ^ when happy.
+	# Screen: forced expression, else blink on top of whatever he's feeling.
 	_blink_timer -= delta
 	if _blink_timer <= 0.0:
 		_blink_timer = randf_range(1.8, 4.0)
 		_blink_left = 0.12
 	_blink_left = maxf(_blink_left - delta, 0.0)
-	var eye_scale := Vector3.ONE
-	if is_hovering:
-		eye_scale = Vector3(1.15, 1.25, 1.0)
-	if _blink_left > 0.0 and not happy:
-		eye_scale.y = 0.15
-	var ke := 1.0 - exp(-40.0 * delta)
-	for i in _eyes.size():
-		_eyes_open[i].visible = not happy
-		_eyes_happy[i].visible = happy
-		_eyes[i].scale = _eyes[i].scale.lerp(eye_scale, ke)
+	if expression_override != "":
+		face = expression_override
+		look_px = Vector2.ZERO
+	elif _blink_left > 0.0 and face in ["open", "wide", "angry", "sad"]:
+		face = "blink"
+	_screen.show_face(face)
+	_screen.look(look_px)
+
+
+func _update_fidget(delta: float, can_fidget: bool) -> void:
+	if _fidget != "":
+		_fidget_time += delta
+		var length := 1.6 if _fidget != "glitch" else 0.9
+		if _fidget_time >= length or not can_fidget:
+			_fidget = ""
+		return
+	if not can_fidget:
+		_fidget_timer = maxf(_fidget_timer, 2.0)
+		return
+	_fidget_timer -= delta
+	if _fidget_timer <= 0.0:
+		_fidget_timer = randf_range(4.0, 7.0)
+		start_fidget(FIDGETS.pick_random())
+
+
+## Starts an idle fidget by name ("scratch", "chase" or "glitch").
+func start_fidget(fidget_name: String) -> void:
+	_fidget = fidget_name
+	_fidget_time = 0.0
+	if fidget_name == "glitch":
+		_screen.glitch(0.6)

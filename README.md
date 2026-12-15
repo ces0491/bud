@@ -5,7 +5,9 @@ You play as a boy you design yourself and his robot-dog sidekick **Bud**, and yo
 solve puzzles that need both of them.
 
 Everything in the game (characters, levels, effects, sound effects and music) is built in code from
-simple shapes and synthesised audio, so the repo has **no external art or audio assets**.
+simple shapes and synthesised audio. The exceptions are Raff's and Bud's models, which Blender scripts
+in `tools/blender/` build and export to `models/`. The exported files are committed, so the game
+doesn't need Blender to run.
 
 ## Running it
 
@@ -45,22 +47,30 @@ scenes/
   title.tscn               Title screen + level select
   character_creator.tscn   "Make Your Hero!" screen
   main.tscn                Game scene (characters, camera, HUD); loads a level
-  characters/boy.tscn, bud.tscn
+  characters/boy.tscn, bud.tscn, raff.tscn
+  dev/showcase.tscn        Character showcase for reviewing Raff and Bud (not part of the game flow)
   levels/playground.tscn   Level 1: Toy Sky Island
   levels/workshop.tscn     Level 2: Toy Workshop
 scripts/
   autoload/                Global singletons (see below)
-  characters/              PlayableCharacter base, Boy, Bud, BoyAppearance
+  characters/              PlayableCharacter base, Boy, Raff, Bud, BudScreen, BoyAppearance, ModelRig
+  dev/                     Showcase script
   level/                   Gameplay pieces (platforms, switches, gates, gears, goal...)
   level/decor/             Scenery only, no gameplay (trees, clouds, balloons, blocks...)
   ui/                      HUD, touch controls, title, creator, shared UiStyle
   levels.gd                Level list (order, names, scenes, music, story text)
-  toon.gd                  Materials + procedural meshes (rounded box/cylinder, star)
+  toon.gd                  Materials + procedural meshes (rounded box/cylinder, star, helix, slab)
   fx.gd                    One-shot particles (dust, sparkle, confetti, ring pop)
   camera_rig.gd            Third-person orbit camera
   main.gd                  Game scene logic (spawning, swapping, gears, finishing)
+models/
+  raff.glb, bud.glb        Skinned character models, exported by the scripts in tools/blender
+tools/                     Godot ignores this folder
+  blender/modelkit.py      Shared shapes, skinning and export for the model scripts
+  blender/raff.py, bud.py  Build each character's model in Blender
 shaders/
   toon.gdshader            Glossy "toy plastic" shader used for almost everything
+  crt_screen.gdshader      Bud's pixel TV face: scanlines, static, rolling bar, glitch tearing
   water.gdshader
 ```
 
@@ -69,7 +79,7 @@ shaders/
 | Name | Purpose |
 | --- | --- |
 | `GameInput` | Registers all input actions |
-| `PlayerProfile` | Player name, hero look, Bud colour, current level, per-level progress. Saved to `user://profile.cfg` |
+| `PlayerProfile` | Player name, hero look, current level, per-level progress. Saved to `user://profile.cfg` |
 | `Settings` | Music / SFX volume and audio buses. Saved to `user://settings.cfg`. Must load before `Sfx` and `Music` |
 | `Sfx` | Synthesised sound effects: `Sfx.play("jump")` |
 | `Music` | Synthesised background music, generated on a worker thread: `Music.play("level")` |
@@ -85,10 +95,49 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   `_animate()`.
 - **Boy** can double-jump. His look comes from a `BoyAppearance` resource, edited by the creator.
 - **Bud** is small (fits 0.9 m tunnels), hovers while Jump is held, and **sniffs**. He reveals hidden
-  gears automatically when following, or with a sniff wave when controlled.
+  gears automatically when following, or with a sniff wave when controlled. He's built from scrap: a
+  lunchbox body, an old TV for a head whose face is drawn on a 32x24 pixel screen (`BudScreen`), a
+  radar-dish ear, one spring leg and a cable tail with a plug.
+- **Raff** is the authored hero that will replace the Boy: a scavenger with a flight jacket, a long
+  scarf and a brass gauntlet on his right arm (punch on Ability). For now he only appears in the
+  showcase.
+- **Models:** Raff and Bud come from `models/raff.glb` and `models/bud.glb`. `ModelRig` gives each
+  bone of the model's skeleton a `Node3D` pivot, `_animate()` moves the pivots like any other node,
+  and the rig copies their poses onto the skeleton every frame. Each character swaps the model's
+  materials for its own by material name, so colours are set in its script. Bud's `BudScreen` hangs
+  on the model's `screen` joint, and his jet flames are mesh objects shown only while he hovers.
+- **Actions and faces:** `PlayableCharacter.play_action()` runs a timed action (`signature()`,
+  `victory()`, `knock_out()`) that `_animate()` reads from `action` and `action_time`.
+  `expression_override` forces a face and `hold_still` stops idle fidgets. With `puppet` set, movement
+  and jumps come from `puppet_move` and `puppet_jump()` instead of input or the follow AI.
 - **Toy look:** use `Toon.make(color)` / `Toon.make_surface(color)` for materials and
   `Toon.rounded_box()` / `Toon.rounded_cylinder()` for shapes. `ToyPlatform` builds frosted rounded
   platforms with collision and rebuilds live in the editor (`@tool`).
+
+## Character showcase
+
+Run `scenes/dev/showcase.tscn` to see Raff and Bud on a stage. Buttons along the bottom, or keys:
+1 idle, 2 run, 3 jump, 4 signature move, 5 victory, 6 knocked out, 7 fidget, F next face,
+S silhouettes. Drag or use the arrow keys to orbit.
+
+It can also render review stills and clips to a folder and quit (add `--stills` to skip the clips):
+
+```
+godot --path . --fixed-fps 30 --resolution 1280x720 res://scenes/dev/showcase.tscn -- --shots=<folder>
+```
+
+## Rebuilding the character models
+
+Edit `tools/blender/raff.py` or `tools/blender/bud.py`, then run it with Blender (tested with
+Blender 5.3) and reimport:
+
+```
+blender -b --factory-startup -P tools/blender/bud.py
+godot --headless --path . --import
+```
+
+Each script holds its character's joint positions, meshes and skinning. The shapes they share are in
+`modelkit.py`, whose docstring explains the conventions. Commit the new `.glb` with the script change.
 
 ## Level building blocks (`scripts/level/`)
 

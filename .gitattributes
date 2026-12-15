@@ -1,2 +1,5 @@
 # Normalize line endings for all text files
 * text=auto eol=lf
+
+# Binary assets
+*.glb binary

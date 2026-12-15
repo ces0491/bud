@@ -27,8 +27,6 @@ func _ready() -> void:
 	# Dress the hero the way the player designed him.
 	(boy as Boy).apply_appearance(PlayerProfile.appearance)
 	boy.display_name = PlayerProfile.display_name()
-	(bud as Bud).accent_color = PlayerProfile.bud_color
-	bud.rebuild_visual()
 	_place(boy, "BoySpawn")
 	_place(bud, "BudSpawn")
 

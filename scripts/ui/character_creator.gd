@@ -28,11 +28,6 @@ const CLOTHES_COLORS: Array[Color] = [
 	Color(0.6, 0.45, 1.0), Color(1.0, 0.55, 0.75), Color(0.97, 0.97, 1.0),
 	Color(0.6, 0.62, 0.68), Color(0.25, 0.27, 0.5), Color(0.2, 0.2, 0.24),
 ]
-const BUD_COLORS: Array[Color] = [
-	Color(1.0, 0.6, 0.2), Color(1.0, 0.35, 0.32), Color(1.0, 0.85, 0.25),
-	Color(0.4, 0.85, 0.4), Color(0.25, 0.8, 0.75), Color(0.25, 0.55, 1.0),
-	Color(0.6, 0.45, 1.0), Color(1.0, 0.55, 0.75),
-]
 const HAIR_STYLE_NAMES := ["Mop", "Spiky", "Buzz", "Curly"]
 
 const INK := Color(0.32, 0.24, 0.55)
@@ -56,8 +51,6 @@ func _ready() -> void:
 	Music.play("menu")
 	_look = PlayerProfile.appearance
 	boy.apply_appearance(_look)
-	bud.accent_color = PlayerProfile.bud_color
-	bud.rebuild_visual()
 	boy.set_facing(_boy_yaw)
 	bud.set_facing(-0.6)
 	_build_ui()
@@ -102,24 +95,15 @@ func _update_camera_offset() -> void:
 # --- Choices -------------------------------------------------------------------
 
 func _current_color(property: String) -> Color:
-	if property == "bud_color":
-		return PlayerProfile.bud_color
 	return _look.get(property)
 
 
 func _on_swatch(property: String, color: Color) -> void:
-	if property == "bud_color":
-		PlayerProfile.bud_color = color
-		bud.accent_color = color
-		bud.rebuild_visual()
-		bud.celebrate()
-		Sfx.play("bark", 1.0, -4.0, 0.1)
-	else:
-		_look.set(property, color)
-		boy.rebuild_visual()
-		boy.pop()
-		Sfx.play("pop", 1.2, -6.0, 0.15)
-		Fx.sparkle(boy, boy.global_position + Vector3.UP * 0.8, color, 8)
+	_look.set(property, color)
+	boy.rebuild_visual()
+	boy.pop()
+	Sfx.play("pop", 1.2, -6.0, 0.15)
+	Fx.sparkle(boy, boy.global_position + Vector3.UP * 0.8, color, 8)
 	_refresh_selection()
 
 
@@ -145,10 +129,7 @@ func _on_surprise() -> void:
 	_look.pants_color = CLOTHES_COLORS.pick_random()
 	_look.shoe_color = CLOTHES_COLORS.pick_random()
 	_look.accent_color = CLOTHES_COLORS.pick_random()
-	PlayerProfile.bud_color = BUD_COLORS.pick_random()
-	bud.accent_color = PlayerProfile.bud_color
 	boy.rebuild_visual()
-	bud.rebuild_visual()
 	boy.celebrate()
 	bud.celebrate()
 	Sfx.play("swap")
@@ -240,7 +221,6 @@ func _build_ui() -> void:
 	_add_swatch_section(sections, "Trousers", "pants_color", CLOTHES_COLORS)
 	_add_swatch_section(sections, "Shoes", "shoe_color", CLOTHES_COLORS)
 	_add_swatch_section(sections, "Backpack & badge", "accent_color", CLOTHES_COLORS)
-	_add_swatch_section(sections, "Bud's colour", "bud_color", BUD_COLORS)
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)

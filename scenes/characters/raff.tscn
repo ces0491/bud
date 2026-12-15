@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/raff.gd" id="1_raff"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_raff"]
+radius = 0.33
+height = 1.5
+
+[node name="Raff" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_raff")
+display_name = "Raff"
+hud_color = Color(1, 0.55, 0.25, 1)
+move_speed = 7.0
+jump_velocity = 9.0
+air_jump_velocity = 7.5
+max_air_jumps = 1
+follow_distance = 2.2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+shape = SubResource("CapsuleShape3D_raff")

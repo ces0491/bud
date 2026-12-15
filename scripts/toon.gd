@@ -4,6 +4,9 @@ extends RefCounted
 ## Helpers for glossy toy-plastic materials and rounded primitive meshes.
 
 const SHADER := preload("res://shaders/toon.gdshader")
+## Shadow colour for character materials: darker and cooler than the default
+## lavender, so the characters keep their shape against bright scenery.
+const CHARACTER_SHADE := Color(0.4, 0.42, 0.62)
 
 
 ## Shiny toy plastic, used for characters and props.
@@ -21,6 +24,22 @@ static func make(color: Color, emission: float = 0.0, rim: float = 0.25, specula
 static func make_surface(color: Color) -> ShaderMaterial:
 	var m := make(color, 0.0, 0.15, 0.22)
 	m.set_shader_parameter("gloss", 24.0)
+	return m
+
+
+## Matte character material for cloth, skin, hair and worn paint.
+static func cloth(color: Color, sheen: float = 0.12) -> ShaderMaterial:
+	var m := make(color, 0.0, 0.16, sheen)
+	m.set_shader_parameter("gloss", 14.0)
+	m.set_shader_parameter("shade_tint", CHARACTER_SHADE)
+	return m
+
+
+## Character material for metal parts: a tight, bright highlight.
+static func metal(color: Color, shine: float = 0.9) -> ShaderMaterial:
+	var m := make(color, 0.0, 0.3, shine)
+	m.set_shader_parameter("gloss", 70.0)
+	m.set_shader_parameter("shade_tint", CHARACTER_SHADE)
 	return m
 
 
@@ -167,6 +186,7 @@ static func rounded_cylinder(radius: float, height: float, bevel: float, sides: 
 			_tri(st, p0, p1, p2, n0, n1, n2)
 			_tri(st, p0, p2, p3, n0, n2, n3)
 	return st.commit()
+
 
 
 static func _axis_coords(half: float, r: float, segments: int) -> PackedFloat32Array:

@@ -17,8 +17,6 @@ var _select_layer: Control
 func _ready() -> void:
 	Music.play("menu")
 	boy.apply_appearance(PlayerProfile.appearance)
-	bud.accent_color = PlayerProfile.bud_color
-	bud.rebuild_visual()
 	boy.set_facing(0.25)
 	bud.set_facing(-0.35)
 	_build_ui()

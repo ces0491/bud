@@ -1,8 +1,8 @@
 class_name PlayableCharacter
 extends CharacterBody3D
-## Shared platforming controller for the Boy and Bud.
+## Shared platforming controller for the playable characters (Boy, Raff, Bud).
 ## When `player_controlled` is false the character follows its `partner`
-## automatically (walks, jumps gaps/ledges, teleports if left behind).
+## automatically (walks, jumps gaps and ledges, and waits if it gets stuck).
 
 signal jumped
 signal landed
@@ -51,10 +51,23 @@ var partner: PlayableCharacter
 var player_controlled := false
 ## When true the character ignores input and AI (e.g. during a celebration).
 var frozen := false
+## When true, movement and jump come from the puppet fields below instead of
+## the player or the follow AI. Used by the showcase and for scripted moments.
+var puppet := false
+var puppet_move := Vector3.ZERO
+var puppet_jump_held := false
 var visual: Node3D
 var is_hovering := false
 var jump_is_held := false
 var anim_time := 0.0
+
+## The one-off animation playing, if any: "signature", "victory" or "ko".
+var action := ""
+var action_time := 0.0
+## Forces a facial expression by name (see each character's list); empty for automatic.
+var expression_override := ""
+## Skips idle fidgets and glances, e.g. for close-ups.
+var hold_still := false
 
 var _yaw := PI
 var _spin := 0.0
@@ -80,6 +93,8 @@ var _ai_wait := 0.0
 var _blob: MeshInstance3D
 var _step_timer := 0.0
 var _was_hovering := false
+var _puppet_jump_pressed := false
+var _action_length := 0.0
 
 
 func _ready() -> void:
@@ -99,6 +114,34 @@ func _build_visual(_root: Node3D) -> void:
 ## Override in subclasses for procedural animation (called every physics tick).
 func _animate(_delta: float, _horizontal_speed: float) -> void:
 	pass
+
+
+## The character's signature move. Override in subclasses.
+func signature() -> void:
+	pass
+
+
+## Plays a one-off animation for `length` seconds. Subclasses read `action`
+## and `action_time` in `_animate()`.
+func play_action(action_name: String, length: float) -> void:
+	action = action_name
+	action_time = 0.0
+	_action_length = length
+
+
+## Victory pose, e.g. at the goal.
+func victory() -> void:
+	play_action("victory", 2.0)
+
+
+## Knocked out for a moment, then back up.
+func knock_out() -> void:
+	play_action("ko", 2.4)
+
+
+## Makes a puppet character jump on its next physics tick.
+func puppet_jump() -> void:
+	_puppet_jump_pressed = true
 
 
 func rebuild_visual() -> void:
@@ -153,6 +196,12 @@ func _physics_process(delta: float) -> void:
 	var jump_held := false
 	if frozen:
 		_speed_mult = 1.0
+	elif puppet:
+		_speed_mult = 1.0
+		move_dir = puppet_move
+		jump_pressed = _puppet_jump_pressed
+		jump_held = puppet_jump_held or _puppet_jump_pressed
+		_puppet_jump_pressed = false
 	elif player_controlled:
 		_speed_mult = 1.0
 		move_dir = _get_player_move()
@@ -329,6 +378,10 @@ func _update_visual(delta: float, horizontal_speed: float) -> void:
 	_spin = maxf(_spin - TAU * delta / 0.45, 0.0)
 	visual.scale = _squash
 	visual.rotation.y = _yaw + _spin
+	if action != "":
+		action_time += delta
+		if action_time >= _action_length:
+			action = ""
 	_animate(delta, horizontal_speed)
 
 
@@ -469,3 +522,17 @@ func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3,
 	mi.scale = scl
 	parent.add_child(mi)
 	return mi
+
+
+## A part whose local +Y axis points along `dir`, with its base at `base`
+## (for cones and spikes built on the Y axis).
+func _spike(parent: Node3D, mesh: Mesh, mat: Material, base: Vector3, dir: Vector3, length: float) -> MeshInstance3D:
+	var d := dir.normalized()
+	var mi := _part(parent, mesh, mat, base + d * length * 0.5)
+	mi.basis = Basis(Quaternion(Vector3.UP, d))
+	return mi
+
+
+## Eases a joint's rotation toward a target.
+static func _drive(joint: Node3D, target: Vector3, weight: float) -> void:
+	joint.rotation = joint.rotation.lerp(target, weight)

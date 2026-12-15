@@ -10,7 +10,6 @@ const LOOK_PROPERTIES: Array[String] = [
 
 var player_name := ""
 var appearance := BoyAppearance.new()
-var bud_color := Color(1.0, 0.6, 0.2)
 
 ## Which level the game scene should load next.
 var current_level := "sky"
@@ -74,7 +73,6 @@ func save_profile() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "name", player_name)
 	cfg.set_value("player", "current_level", current_level)
-	cfg.set_value("bud", "color", bud_color)
 	cfg.set_value("progress", "levels", progress)
 	for prop in LOOK_PROPERTIES:
 		cfg.set_value("appearance", prop, appearance.get(prop))
@@ -87,7 +85,6 @@ func load_profile() -> void:
 		return
 	player_name = str(cfg.get_value("player", "name", ""))
 	current_level = str(cfg.get_value("player", "current_level", "sky"))
-	bud_color = cfg.get_value("bud", "color", bud_color)
 	var saved = cfg.get_value("progress", "levels", {})
 	if saved is Dictionary:
 		progress = saved
