@@ -1,6 +1,6 @@
 extends Node3D
 ## Game scene: loads the current level, wires Raff, Bud, camera and HUD
-## together, and handles swapping, gears and finishing the level.
+## together, and handles swapping, gears, Bud's parts and finishing the level.
 
 const TITLE_SCENE := "res://scenes/title.tscn"
 
@@ -17,6 +17,9 @@ var gears := 0
 var total_gears := 0
 var level_complete := false
 var _told_about_scan := false
+## The part this level gives back (see Parts), or "".
+var _level_part := ""
+var _ability_shown := ""
 
 
 func _ready() -> void:
@@ -25,13 +28,26 @@ func _ready() -> void:
 
 	_place(raff, "RaffSpawn")
 	_place(bud, "BudSpawn")
+	_apply_parts()
 
 	hud.play_again_pressed.connect(get_tree().reload_current_scene)
 	hud.title_pressed.connect(_open_title.bind(false))
 	hud.levels_pressed.connect(_open_title.bind(true))
 	hud.next_level_pressed.connect(_play_next)
+	_level_part = Parts.for_level(level_id)
+	var part_missing := not _level_part.is_empty() and not PlayerProfile.has_part(_level_part)
 	for goal in get_tree().get_nodes_in_group("goal"):
 		goal.connect("reached", _on_goal_reached)
+		if part_missing:
+			goal.set("locked_hint", String(Parts.get_part(_level_part)["missing"]))
+	for node in get_tree().get_nodes_in_group("bud_parts"):
+		var part := node as BudPart
+		if PlayerProfile.has_part(part.part_id):
+			part.remove_from_group("bud_parts")
+			part.queue_free()
+		else:
+			part.collected.connect(_on_part_collected)
+	hud.broadcast_started.connect((bud as Bud).show_broadcast)
 
 	raff.partner = bud
 	bud.partner = raff
@@ -47,7 +63,7 @@ func _ready() -> void:
 	hud.set_gears(gears, total_gears)
 
 	if not PlayerProfile.intro_seen_for(level_id):
-		hud.show_intro(String(level_info["name"]), String(level_info.get("story", "")),
+		hud.show_card(String(level_info["name"]), String(level_info.get("story", "")),
 				String(level_info.get("tip", "")), _on_intro_done)
 	else:
 		_show_controls_hint()
@@ -63,6 +79,12 @@ func _load_level() -> void:
 	level = packed.instantiate()
 	add_child(level)
 	move_child(level, 0)
+
+
+func _apply_parts() -> void:
+	var owned := PlayerProfile.owned_parts()
+	raff.apply_parts(owned)
+	bud.apply_parts(owned)
 
 
 func _place(c: PlayableCharacter, marker_name: String) -> void:
@@ -91,6 +113,19 @@ func _process(_delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("switch_character"):
 		_set_active(bud if active == raff else raff, true)
+	_refresh_ability_label()
+
+
+## The touch ability button follows what the ability does right now, such
+## as PLUG beside a socket.
+func _refresh_ability_label() -> void:
+	var label := active.current_ability_label()
+	if label == _ability_shown:
+		return
+	_ability_shown = label
+	var touch := hud.get_node_or_null("TouchControls")
+	if touch:
+		touch.call("set_ability", label)
 
 
 func _open_title(show_levels: bool) -> void:
@@ -114,12 +149,10 @@ func _set_active(character: PlayableCharacter, announce: bool) -> void:
 	bud.set_player_controlled(character == bud)
 	camera_rig.target = character
 	hud.set_active_character(character.display_name, character.hud_color)
-	var touch := hud.get_node_or_null("TouchControls")
-	if touch:
-		touch.call("set_ability", character.ability_label)
+	_refresh_ability_label()
 	if announce and character == bud and not _told_about_scan:
 		_told_about_scan = true
-		var key := "SCAN" if DisplayServer.is_touchscreen_available() else "X / Shift / gamepad X"
+		var key := GameInput.ability_key("SCAN")
 		hud.show_hint("Playing as Bud. %s sweeps for hidden gears, and his paw works the paw plates." % key, 5.0)
 	if announce:
 		character.celebrate()
@@ -141,6 +174,25 @@ func _on_gear_collected(_by: Node3D) -> void:
 		for c: PlayableCharacter in [raff, bud]:
 			c.celebrate()
 			Fx.confetti(c, c.global_position + Vector3.UP, 50)
+
+
+func _on_part_collected(part_id: String, _by: PlayableCharacter) -> void:
+	PlayerProfile.add_part(part_id)
+	_apply_parts()
+	if part_id == _level_part:
+		for goal in get_tree().get_nodes_in_group("goal"):
+			goal.call("unlock")
+	(bud as Bud).emote_happy(3.0)
+	bud.celebrate()
+	Sfx.play("bark", 1.0, 0.0, 0.08)
+	# Let the pickup finish its flourish before the card pauses the game. The
+	# timer stops while paused, so the card can't open over the pause menu.
+	await get_tree().create_timer(0.7, false).timeout
+	if level_complete:
+		return
+	var part := Parts.get_part(part_id)
+	hud.show_card(String(part["name"]), String(part["found"]), String(part["use"]),
+			hud.show_broadcast.bind(String(part["barker"]), 5.5))
 
 
 func _on_goal_reached(by: PlayableCharacter) -> void:

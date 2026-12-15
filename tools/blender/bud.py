@@ -8,8 +8,10 @@ modelkit.py holds the shapes, skinning and export, and its docstring explains
 the conventions. The joints below are the pivots bud.gd animates. His legs,
 ears and plug are rigid; the hose neck and the cable tail blend between bones
 so they bend smoothly. The glowing jets are separate objects so the game can
-show them only while he hovers, and his face is drawn by BudScreen on a quad
-that the game hangs on the "screen" joint, inside the bezel built here.
+show them only while he hovers, and the cans and the tail are separate objects
+so it can leave them off until he gets those parts back. His face is drawn by
+BudScreen on a quad that the game hangs on the "screen" joint, inside the bezel
+built here.
 """
 
 import math
@@ -196,19 +198,19 @@ def build_cans():
             y = lerp(-0.054, 0.054, k / 24)
             rows.append((0.0445 + 0.0011 * math.cos(2 * math.pi * (y + 0.054) / 0.012), y))
         rows += [(0.041, 0.06), (0, 0.06)]
-        add("body", lathe(rows, mat="chrome", sides=24).moved(place), "body")
+        add("cans", lathe(rows, mat="chrome", sides=24).moved(place), "body")
         for y in (-0.057, 0.057):
             rim = [V((math.sin(t) * 0.045, y, math.cos(t) * 0.045)) for t in (2 * math.pi * k / 24 for k in range(24))]
-            add("body", tube(rim, 0.0042, sides=6, ref=(0, 1, 0), closed=True, mat="chrome").moved(place), "body")
+            add("cans", tube(rim, 0.0042, sides=6, ref=(0, 1, 0), closed=True, mat="chrome").moved(place), "body")
         label, stripe = ("paint", "cream") if s > 0 else ("cream", "paint")
-        add("body", lathe([(0, -0.022), (0.0465, -0.022), (0.0465, 0.032), (0, 0.032)], mat=label,
+        add("cans", lathe([(0, -0.022), (0.0465, -0.022), (0.0465, 0.032), (0, 0.032)], mat=label,
                           sides=28).moved(place), "body")
-        add("body", lathe([(0, -0.001), (0.0472, -0.001), (0.0472, 0.011), (0, 0.011)], mat=stripe,
+        add("cans", lathe([(0, -0.001), (0.0472, -0.001), (0.0472, 0.011), (0, 0.011)], mat=stripe,
                           sides=28).moved(place), "body")
         # Flared nozzle, dark inside.
         nozzle = [(0, -0.074), (0.03, -0.074), (0.041, -0.082), (0.045, -0.082), (0.046, -0.079),
                   (0.036, -0.062), (0.033, -0.058), (0, -0.058)]
-        add("body", lathe(nozzle, mat=lambda k: "bezel" if k < 2 else "iron", sides=24).moved(place), "body")
+        add("cans", lathe(nozzle, mat=lambda k: "bezel" if k < 2 else "iron", sides=24).moved(place), "body")
         # The flame, shown only while he hovers.
         flame = [(0, -0.081), (0.037, -0.086), (0.034, -0.13), (0.021, -0.2), (0, -0.28)]
         add("jet_" + side, lathe(flame, mat="jet", sides=16).moved(place), "jet_" + side)
@@ -252,17 +254,17 @@ def build_tail():
     # A frayed cable patched with tape, ending in a plug that sparks.
     w = chain(TAIL_BONES, "body", TAIL_ROOT, TAIL_SEGMENT)
     spine = catmull([TAIL_ROOT + V((0, 0, 0.015)), TAIL_ROOT + V((0, 0, -0.305))], 30)
-    add("body", tube(spine, 0.015, sides=12, ref=(1, 0, 0), mat="rubber"), w)
+    add("tail", tube(spine, 0.015, sides=12, ref=(1, 0, 0), mat="rubber"), w)
     tape = catmull([TAIL_ROOT + V((0, 0, -0.12)), TAIL_ROOT + V((0, 0, -0.148))], 4)
-    add("body", tube(tape, 0.0175, sides=12, ref=(1, 0, 0), wave=lambda s, a: 1.0 + 0.04 * math.sin(3 * a),
+    add("tail", tube(tape, 0.0175, sides=12, ref=(1, 0, 0), wave=lambda s, a: 1.0 + 0.04 * math.sin(3 * a),
                      mat="cream"), w)
     boot = [PLUG + V((0, 0, 0.06)), PLUG + V((0, 0, 0.042)), PLUG + V((0, 0, 0.026))]
-    add("body", tube(boot, prof([(0, 0.016), (1, 0.022)]), sides=14, ref=(1, 0, 0), mat="rubber"), "plug")
-    add("body", rbox(PLUG, (0.05, 0.038, 0.055), 0.013, "iron", seg=3), "plug")
+    add("tail", tube(boot, prof([(0, 0.016), (1, 0.022)]), sides=14, ref=(1, 0, 0), mat="rubber"), "plug")
+    add("tail", rbox(PLUG, (0.05, 0.038, 0.055), 0.013, "iron", seg=3), "plug")
     for k in (-1, 0, 1):
-        add("body", rbox(PLUG + V((0, 0, k * 0.013)), (0.054, 0.042, 0.005), 0.0025, "iron"), "plug")
+        add("tail", rbox(PLUG + V((0, 0, k * 0.013)), (0.054, 0.042, 0.005), 0.0025, "iron"), "plug")
     for x in (-0.012, 0.012):
-        add("body", rbox(PLUG + V((x, 0, -0.04)), (0.006, 0.014, 0.032), 0.002, "brass"), "plug")
+        add("tail", rbox(PLUG + V((x, 0, -0.04)), (0.006, 0.014, 0.032), 0.002, "brass"), "plug")
 
 
 # --- Head ------------------------------------------------------------------------

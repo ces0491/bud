@@ -105,13 +105,14 @@ func _show_level_select() -> void:
 	_select_layer = parts[0]
 	var card: PanelContainer = parts[1]
 	var col: VBoxContainer = parts[2]
-	col.add_child(UiStyle.label("CHOOSE A LEVEL", 46, UiStyle.TRIM))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(row)
+	col.add_child(UiStyle.label("CHOOSE A LEVEL", 42, UiStyle.TRIM))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	col.add_child(grid)
 	for i in Levels.LIST.size():
-		row.add_child(_level_card(i))
+		grid.add_child(_level_card(i))
 	var back_row := HBoxContainer.new()
 	back_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(back_row)
@@ -131,22 +132,23 @@ func _level_card(i: int) -> Control:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = color if playable else UiStyle.MUTED
 	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(16)
+	sb.set_content_margin_all(12)
 	sb.set_border_width_all(2)
-	sb.border_width_bottom = 6
+	sb.border_width_bottom = 5
 	sb.border_color = UiStyle.TRIM if playable else UiStyle.MUTED.darkened(0.3)
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.custom_minimum_size = Vector2(220, 250)
+	panel.custom_minimum_size = Vector2(206, 212)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 6)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	panel.add_child(box)
-	var number := UiStyle.label(str(i + 1), 54, UiStyle.TEXT, true)
+	var number := UiStyle.label(str(i + 1), 36, UiStyle.TEXT, true)
 	box.add_child(number)
-	var title := UiStyle.label(String(info["name"]), 24, UiStyle.TEXT if playable else UiStyle.DIM, playable)
+	var title := UiStyle.label(String(info["name"]), 22, UiStyle.TEXT if playable else UiStyle.DIM, playable)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size.x = 188
+	title.custom_minimum_size = Vector2(180, 56)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	box.add_child(title)
 
 	if playable:
@@ -154,12 +156,12 @@ func _level_card(i: int) -> Control:
 		var star_text := ""
 		for s in 3:
 			star_text += "\u2605" if s < stars else "\u2606"
-		box.add_child(UiStyle.label(star_text, 32, Palette.BRASS.lightened(0.2), true))
-		box.add_child(UiStyle.button("Play", UiStyle.PRIMARY, UiStyle.INK, _start_level.bind(id), Vector2(150, 60), 26))
+		box.add_child(UiStyle.label(star_text, 26, Palette.BRASS.lightened(0.2), true))
+		box.add_child(UiStyle.button("Play", UiStyle.PRIMARY, UiStyle.INK, _start_level.bind(id), Vector2(140, 50), 24))
 	elif available:
-		box.add_child(UiStyle.label("Finish level %d\nto unlock" % i, 20, UiStyle.DIM))
+		box.add_child(UiStyle.label("Finish level %d\nto unlock" % i, 18, UiStyle.DIM))
 	else:
-		box.add_child(UiStyle.label("Coming soon", 22, UiStyle.DIM))
+		box.add_child(UiStyle.label("Coming soon", 20, UiStyle.DIM))
 	return panel
 
 

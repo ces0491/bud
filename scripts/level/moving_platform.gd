@@ -2,7 +2,8 @@
 extends Platform
 ## A Platform that glides back and forth by `offset` (attach to an
 ## AnimatableBody3D so riders are carried along). If `active` is false it
-## waits until activate() is called, e.g. by a switch.
+## waits until activate() is called, e.g. by a switch. deactivate() stops it
+## where it is, and activate() starts it again from there.
 
 @export var offset := Vector3(0, 0, -5)
 @export var period := 5.0
@@ -50,8 +51,16 @@ func activate() -> void:
 	if active:
 		return
 	active = true
-	_t = 0.0
 	if _light_mat:
 		_light_mat.albedo_color = Palette.GLOW_TEAL
 	Sfx.play("switch", 1.2, 0.0, 0.0)
 	Fx.sparkle(self, global_position + Vector3.UP * 0.6, Palette.GLOW_TEAL, 16)
+
+
+func deactivate() -> void:
+	if not active:
+		return
+	active = false
+	if _light_mat:
+		_light_mat.albedo_color = Color(0.55, 0.16, 0.14)
+	Sfx.play("switch", 0.7, -4.0, 0.0)

@@ -19,6 +19,8 @@
 [ext_resource type="Script" path="res://scripts/level/decor/string_lights.gd" id="17_lights"]
 [ext_resource type="Script" path="res://scripts/level/decor/sign_board.gd" id="18_sign"]
 [ext_resource type="Script" path="res://scripts/level/scrap_crate.gd" id="19_crate"]
+[ext_resource type="Script" path="res://scripts/level/power_socket.gd" id="20_socket"]
+[ext_resource type="Script" path="res://scripts/level/bud_part.gd" id="21_part"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.05, 0.05, 0.14, 1)
@@ -262,10 +264,16 @@ script = ExtResource("6_gate")
 height = 2.9
 switches_needed = 2
 
-[node name="LiftSwitch" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0.6, -38.2)
-script = ExtResource("5_switch")
+[node name="LiftSocket" type="StaticBody3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.2, 0.6, -36.2)
+script = ExtResource("20_socket")
 targets = Array[NodePath]([NodePath("../Geometry/Lift")])
+conduit_height = 3.2
+
+[node name="TailPlug" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 1.25, -38.6)
+script = ExtResource("21_part")
+part_id = "plug"
 
 [node name="Goal" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 2.8, -61.5)
@@ -330,6 +338,24 @@ size = 1.1
 
 [node name="Hints" type="Node3D" parent="."]
 
+[node name="BarkerHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -1.5)
+script = ExtResource("8_hint")
+text = "This is the Barker. I see the mutt has come home by the back way. Stay where you are and somebody will be along to collect you."
+size = Vector3(8, 3, 2)
+duration = 7.0
+once = true
+from_barker = true
+
+[node name="BarkerYardHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -27.5)
+script = ExtResource("8_hint")
+text = "The Engine Yard is closed to the public. That includes boys with gauntlets."
+size = Vector3(10, 3, 2)
+duration = 5.0
+once = true
+from_barker = true
+
 [node name="ShuttleHint" type="Area3D" parent="Hints"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -3)
 script = ExtResource("8_hint")
@@ -354,7 +380,7 @@ once = true
 [node name="BackRoomHint" type="Area3D" parent="Hints"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, -38.5)
 script = ExtResource("8_hint")
-text = "Bud's through. The paw plate here starts the lift for Raff."
+text = "Bud's through. The socket by the wall runs the lift for Raff, and it takes Bud's tail plug."
 size = Vector3(8, 2, 4)
 once = true
 

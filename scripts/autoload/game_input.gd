@@ -18,6 +18,12 @@ func _enter_tree() -> void:
 	_add("camera_down", [_key(KEY_F), _axis(JOY_AXIS_RIGHT_Y, 1.0)])
 
 
+## What to call the ability button in a hint: its label on a touchscreen,
+## otherwise the keys and pad button.
+func ability_key(touch_label: String) -> String:
+	return touch_label if DisplayServer.is_touchscreen_available() else "X / Shift / gamepad X"
+
+
 func _add(action: StringName, events: Array, deadzone: float = 0.2) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action, deadzone)

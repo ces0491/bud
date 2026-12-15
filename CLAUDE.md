@@ -4,10 +4,10 @@
 
 ## State (2026-12-15)
 
-- Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows. Steps 1 and 2 of the redesign are on main. Ces checked step 1 in Xogot; step 2 hasn't been run there yet.
-- Two playable levels: Lantern Rock (id `sky`) and The Engine Yard (id `workshop`). The Midway and The Big Top are in `Levels.LIST` with an empty `scene`, so they show as "Coming soon". Saved progress is keyed by id, so ids stay fixed when a level is renamed.
-- The title, game and showcase scenes run without script errors on desktop, and `dev/mechanics_test.tscn` passes its 11 checks.
-- No CI or export presets yet.
+- Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows. Steps 1 and 2 of the redesign are on main. Ces checked step 1 in Xogot; step 2 hasn't been run there yet. The first slice of step 3 is built and waiting on Ces's review (see below).
+- Two playable levels: Lantern Rock (id `sky`) and The Engine Yard (id `workshop`). `Levels.LIST` holds all eight; levels 3 to 8 have an empty `scene`, so they show as "Coming soon". Saved progress is keyed by id, so ids stay fixed when a level is renamed.
+- The title, game and showcase scenes run without script errors on desktop, and `dev/mechanics_test.tscn` passes its 25 checks.
+- No CI or export presets. `SCOPE.md` rules out exported builds: the target is playing it in Xogot on the iPad, and done is eight levels with The Big Top last.
 - Remote: public repo github.com/ces0491/bud (origin). Ces confirms before each commit and push.
 
 ## Redesign
@@ -29,7 +29,12 @@ The order:
    - Title screen rebuilt as a carnival stage; UI restyled through `UiStyle` (dark cards with brass borders, condensed bold font).
    - Levels renamed and stories, tips and hints rewritten in the drier voice.
    - Music rewritten as one swung A-minor tune in three arrangements; new sounds for scan, smash and bell.
-3. Story and parts-as-upgrades. Not started.
+3. Story and parts-as-upgrades. Ces approved the plan on 2026-12-15:
+   - **Story:** the Barker stripped Bud for parts to run the rides. Bud jumps ship over Lantern Rock and loses his jets in the fall. Raff finds him and means to cash him in for the Barker's reward, which takes them both through the fair to the Big Top. Each part they take back shuts a ride down and gives Bud an ability back, and the Barker complains over Bud's screen. Raff throws Bud for the first time in The Big Wheel. In The Big Top the Barker offers the reward and Raff turns it down. Told in text only: level intro cards, Barker broadcasts, part cards, and an ending after The Big Top.
+   - **Gears** stay as collectibles and star ratings (Bud's loose bits). Each level's part is a separate pickup.
+   - **Schedule:** 1 Lantern Rock, jets (hover). 2 The Engine Yard, tail plug (sockets). 3 The Midway, spring (charged high jump), plus Raff's ground slam. 4 The Hall of Mirrors, screen lamp (lights dark areas; its beam bounces off mirrors). 5 The Ghost Train, speaker (his bark breaks glass and rings bells from range). 6 The Big Wheel, magnet (pulls metal blocks and platforms), plus Raff throwing Bud. 7 The Rigging, nothing new. 8 The Big Top, an escape level through the collapsing tent that uses everything, then the ending in cards. No boss fight.
+   - **Slice 1, built 2026-12-15, waiting on review:** the parts framework (`Parts`, saved parts, `BudPart` pickups and their cards, goals locked until the level's part is found), Barker broadcasts over Bud's screen, `PowerSocket` and Bud's plug, Bud's cans and tail as separate meshes, the eight-level list with a 4 by 2 level select, and the first two levels worked in: the jets in Lantern Rock's Bud-only tunnel, the tail plug and a socket that runs the lift (replacing a paw plate) in The Engine Yard, new intro stories and broadcasts.
+   - **Next:** The Midway, with the spring and Raff's ground slam.
 
 Both characters are modelled meshes: `tools/blender/raff.py` and `bud.py` build skinned models with the shared helpers in `modelkit.py`, `models/raff.glb` and `models/bud.glb` are the exports, and `ModelRig` lets `raff.gd` and `bud.gd` animate them through pivot nodes.
 
@@ -66,6 +71,8 @@ The mechanics test runs headless and exits with code 1 on any failure. The level
 Start-Process $env:GODOT -ArgumentList '--path','.','--resolution','1280x720','--quit-after','1200','res://scenes/dev/level_tour.tscn','--',"--shots=$env:TEMP\bud-tour" -NoNewWindow -Wait
 ```
 
+To play a later level without finding the parts first, add `--all-parts` after `--`. Every part counts as found and none of it is saved.
+
 To render review stills and clips from the showcase (see the README), cap the run with `--quit-after`. The capture is a coroutine, and a script error inside it stops the coroutine without quitting, so the window otherwise stays open forever. Stills alone take a few seconds; the full set of clips is about 1,800 frames.
 
 ```powershell
@@ -100,4 +107,9 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 - A large flat `Toon.world_metal` surface catches one big sun highlight. Floors use `Toon.make_surface`, which is matte.
 - The camera's SpringArm collides with layer 1, so solid decor beside a path pulls the camera in. Give decor collision only where characters should bump into it.
 - Value noise lines up into squares unless each octave is rotated, as `TURN` does in `cloud_sea.gdshader`.
+- A function in the mechanics test that awaits and hits a script error stops there, and its caller carries on. The `_test_*` functions therefore end with `return true`, and `_run()` passes each result to `_ran()`, which counts anything else as a failure. A new check function needs the same.
+- A script run with `-s` is compiled before the autoloads exist. If it names a project class whose code uses an autoload (`PlayableCharacter` uses `Sfx`), that class fails to compile for the whole run. Throwaway capture scripts should hold nodes as `Node3D` and use `call()`.
+- Plugged in, Bud is `anchored`: input and the follow AI are ignored, so he doesn't follow Raff and the "can't follow" hint doesn't show. Teleporting him to his partner or respawning him unplugs him first.
+- `PowerSocket.PLUG_HEIGHT` matches the height of Bud's plug with his tail held straight, which comes from `TAIL_ROOT` in `bud.py`. The mechanics test measures the gap, so moving the tail shows up there.
+- The desktop's `user://profile.cfg` is a pre-redesign save. On load, `PlayerProfile` grants the part of each finished level, so old saves don't leave Bud without abilities that later levels need.
 - Quitting while a sound is playing (closing the window, or `--quit-after`) logs "2 ObjectDB instances were leaked at exit" for an `AudioStreamWAV` and its playback. It only happens at exit. The game has no quit path of its own that could release audio first.

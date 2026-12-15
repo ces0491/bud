@@ -1,21 +1,27 @@
 class_name GameHUD
 extends CanvasLayer
-## In-game UI: who you're playing as, gear count, hints, pause menu,
-## story intro card and the Level Complete card.
+## In-game UI: who you're playing as, gear count, hints, the Barker's
+## broadcasts, pause menu, story cards (level intros and parts found) and the
+## Level Complete card.
 
 signal play_again_pressed
 signal title_pressed
 signal levels_pressed
 signal next_level_pressed
+## A broadcast went up for this long; Bud's screen shows the Barker meanwhile.
+signal broadcast_started(seconds: float)
 
 var _who: Label
 var _gears: Label
 var _hint: Label
 var _hint_tween: Tween
+var _broadcast: PanelContainer
+var _broadcast_text: Label
+var _broadcast_tween: Tween
 var _pause_button: Button
 var _pause_layer: Control
-var _intro_layer: Control
-var _intro_done: Callable
+var _card_layer: Control
+var _card_done: Callable
 var _complete := false
 var _waiting_cooldown := 0.0
 
@@ -66,12 +72,14 @@ func _ready() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.modulate.a = 0.0
 
+	_build_broadcast()
+
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _intro_layer and (event.is_action_pressed("jump") or event.is_action_pressed("ui_accept")):
-		_close_intro()
+	if _card_layer and (event.is_action_pressed("jump") or event.is_action_pressed("ui_accept")):
+		_close_card()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("menu") and not _complete and _intro_layer == null:
+	elif event.is_action_pressed("menu") and not _complete and _card_layer == null:
 		toggle_pause()
 		get_viewport().set_input_as_handled()
 
@@ -114,6 +122,53 @@ func show_hint(text: String, duration: float = 4.0) -> void:
 	_hint_tween.tween_property(_hint, "modulate:a", 1.0, 0.25)
 	_hint_tween.tween_interval(duration)
 	_hint_tween.tween_property(_hint, "modulate:a", 0.0, 0.5)
+
+
+## The Barker cutting in over the fair's channel: a banner along the bottom.
+func show_broadcast(text: String, duration: float = 5.0) -> void:
+	_broadcast_text.text = text
+	if _broadcast_tween:
+		_broadcast_tween.kill()
+	_broadcast_tween = create_tween()
+	_broadcast_tween.tween_property(_broadcast, "modulate:a", 1.0, 0.25)
+	_broadcast_tween.tween_interval(duration)
+	_broadcast_tween.tween_property(_broadcast, "modulate:a", 0.0, 0.5)
+	Sfx.play("broadcast", 1.0, 0.0, 0.0)
+	Music.duck(duration, 6.0)
+	broadcast_started.emit(duration)
+
+
+func _build_broadcast() -> void:
+	_broadcast = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(UiStyle.CARD, 0.92)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 22
+	sb.content_margin_right = 22
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 14
+	sb.set_border_width_all(2)
+	sb.border_color = UiStyle.TRIM
+	_broadcast.add_theme_stylebox_override("panel", sb)
+	_broadcast.anchor_left = 0.22
+	_broadcast.anchor_right = 0.78
+	_broadcast.anchor_top = 1.0
+	_broadcast.anchor_bottom = 1.0
+	_broadcast.offset_bottom = -30
+	_broadcast.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_broadcast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_broadcast.modulate.a = 0.0
+	add_child(_broadcast)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	_broadcast.add_child(col)
+	var who := UiStyle.label("THE BARKER", 20, UiStyle.PRIMARY)
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	col.add_child(who)
+	_broadcast_text = UiStyle.label("", 25)
+	_broadcast_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_broadcast_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_broadcast_text)
 
 
 func _release_inputs() -> void:
@@ -201,15 +256,17 @@ func _close_pause() -> void:
 	get_tree().paused = false
 
 
-# --- Story intro -------------------------------------------------------------------
+# --- Story cards -------------------------------------------------------------------
 
-func show_intro(title: String, story_text: String, tip_text: String, on_done: Callable) -> void:
-	_intro_done = on_done
+## A paused card with a title, a paragraph and an optional tip under it: a
+## level's intro, or a part Bud has found. `on_done` runs when it's closed.
+func show_card(title: String, story_text: String, tip_text: String, on_done: Callable) -> void:
+	_card_done = on_done
 	get_tree().paused = true
 	_set_touch_visible(false)
 	_pause_button.visible = false
 	var parts := UiStyle.overlay(self)
-	_intro_layer = parts[0]
+	_card_layer = parts[0]
 	var card: PanelContainer = parts[1]
 	var col: VBoxContainer = parts[2]
 	card.custom_minimum_size.x = 640
@@ -226,20 +283,20 @@ func show_intro(title: String, story_text: String, tip_text: String, on_done: Ca
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(row)
-	row.add_child(UiStyle.button("Go", UiStyle.PRIMARY, UiStyle.INK, _close_intro, Vector2(260, 76), 32))
-	UiStyle.pop_in(card, _intro_layer)
+	row.add_child(UiStyle.button("Go", UiStyle.PRIMARY, UiStyle.INK, _close_card, Vector2(260, 76), 32))
+	UiStyle.pop_in(card, _card_layer)
 
 
-func _close_intro() -> void:
-	if _intro_layer == null:
+func _close_card() -> void:
+	if _card_layer == null:
 		return
-	_intro_layer.queue_free()
-	_intro_layer = null
+	_card_layer.queue_free()
+	_card_layer = null
 	_pause_button.visible = true
 	_set_touch_visible(true)
 	get_tree().paused = false
-	if _intro_done.is_valid():
-		_intro_done.call()
+	if _card_done.is_valid():
+		_card_done.call()
 
 
 # --- Level complete ---------------------------------------------------------------

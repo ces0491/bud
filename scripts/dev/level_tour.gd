@@ -15,6 +15,7 @@ const VIEWS := {
 		["bridge", Vector3(4.5, 4.0, -4.0), Vector3(0, 0.5, -16)],
 		["crate_plaza", Vector3(-6.0, 4.5, -11.0), Vector3(0, 0, -19)],
 		["drum_plaza", Vector3(7.0, 5.0, -28.0), Vector3(0, 2, -42)],
+		["tunnel_jets", Vector3(3.2, 1.9, -37.6), Vector3(3.2, 1.3, -43.0)],
 		["goal", Vector3(-6.0, 11.0, -42.0), Vector3(0, 8, -52)],
 		["horizon", Vector3(0, 6.0, -30.0), Vector3(10, 4, -150)],
 	],
@@ -23,6 +24,7 @@ const VIEWS := {
 		["overview", Vector3(10.0, 12.0, 8.0), Vector3(0, 0, -14)],
 		["striker", Vector3(3.0, 3.5, -10.5), Vector3(-2.5, 1.5, -16.5)],
 		["far_end", Vector3(-8.0, 8.0, -18.0), Vector3(0, 1, -30)],
+		["back_room", Vector3(-3.0, 3.2, -43.5), Vector3(1.0, 0.8, -37.0)],
 	],
 }
 

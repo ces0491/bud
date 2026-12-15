@@ -1,7 +1,8 @@
 extends Area3D
 ## Level goal: a signal-orange pennant on a brass pole, topped by a spinning
 ## brass star. Reaching it with the player-controlled character raises the
-## pennant and emits `reached`.
+## pennant and emits `reached`. While `locked_hint` is set, reaching it shows
+## that as a hint instead, until unlock().
 
 signal reached(by: PlayableCharacter)
 
@@ -17,6 +18,8 @@ var _star: Node3D
 var _time := 0.0
 var _done := false
 var _wave := 0.6
+var locked_hint := ""
+var _hint_cooldown := 0.0
 
 
 func _enter_tree() -> void:
@@ -89,8 +92,15 @@ func _mesh(mesh: Mesh, mat: Material, pos: Vector3) -> void:
 	add_child(mi)
 
 
+func unlock() -> void:
+	locked_hint = ""
+	for body in get_overlapping_bodies():
+		_on_body_entered(body)
+
+
 func _physics_process(delta: float) -> void:
 	_time += delta
+	_hint_cooldown = maxf(_hint_cooldown - delta, 0.0)
 	_star.rotation.y += (4.0 if _done else 1.5) * delta
 	_star.position.y = pole_height + 0.35 + sin(_time * 2.0) * 0.06
 	for i in _segments.size():
@@ -103,6 +113,12 @@ func _physics_process(delta: float) -> void:
 
 func _on_body_entered(body: Node3D) -> void:
 	if _done or not body is PlayableCharacter or not (body as PlayableCharacter).player_controlled:
+		return
+	if not locked_hint.is_empty():
+		if _hint_cooldown <= 0.0:
+			_hint_cooldown = 4.0
+			get_tree().call_group("hud", "show_hint", locked_hint, 4.0)
+			Sfx.play("click", 0.6)
 		return
 	_done = true
 	var tw := create_tween()

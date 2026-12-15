@@ -6,7 +6,8 @@ extends MeshInstance3D
 const SHADER := preload("res://shaders/crt_screen.gdshader")
 const W := 32
 const H := 24
-const FACES: Array[String] = ["open", "blink", "happy", "wide", "angry", "sad", "dizzy", "scan", "nosignal"]
+const FACES: Array[String] = ["open", "blink", "happy", "wide", "angry", "sad", "dizzy", "scan", "nosignal",
+		"barker", "power"]
 const SCAN_FRAMES := 8
 const SCAN_FPS := 14.0
 
@@ -164,6 +165,21 @@ static func _build_all() -> void:
 	_text(img, "SIGNAL", 13)
 	_store("nosignal", img)
 
+	# The Barker cutting in on the fair's channel: his top hat.
+	img = _blank()
+	_rounded_block(img, 7, 16, 18, 3, 1)
+	_rounded_block(img, 10, 4, 12, 13, 1)
+	for x in range(10, 22):
+		for y in [13, 14]:
+			_dot(img, x, y, 0.4)
+	_store("barker", img)
+
+	# Plugged into a socket: a lightning bolt.
+	img = _blank()
+	_polygon(img, PackedVector2Array([Vector2(19, 2), Vector2(10, 13), Vector2(15.5, 13), Vector2(12, 22),
+			Vector2(22, 10), Vector2(16.5, 10)]))
+	_store("power", img)
+
 
 static func _blank() -> Image:
 	return Image.create_empty(W, H, false, Image.FORMAT_L8)
@@ -176,6 +192,14 @@ static func _store(key: String, img: Image) -> void:
 static func _dot(img: Image, x: int, y: int, value: float = 1.0) -> void:
 	if x >= 0 and x < W and y >= 0 and y < H:
 		img.set_pixel(x, y, Color(value, value, value))
+
+
+## Fills the pixels whose centres fall inside `points`.
+static func _polygon(img: Image, points: PackedVector2Array) -> void:
+	for y in H:
+		for x in W:
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), points):
+				_dot(img, x, y)
 
 
 ## A filled rectangle with its corners cut by `cut` pixels.

@@ -53,6 +53,9 @@ var partner: PlayableCharacter
 var player_controlled := false
 ## When true the character ignores input and AI (e.g. during a celebration).
 var frozen := false
+## Held in place, as Bud is while plugged into a socket: no walking or
+## jumping, from input or the follow AI, until it's cleared.
+var anchored := false
 ## When true, movement and jump come from the puppet fields below instead of
 ## the player or the follow AI. Used by the showcase and for scripted moments.
 var puppet := false
@@ -70,6 +73,9 @@ var action_time := 0.0
 var expression_override := ""
 ## Skips idle fidgets and glances, e.g. for close-ups.
 var hold_still := false
+## Ids of Bud's parts (see Parts) this character has back. Characters start
+## with all of them; the game scene calls apply_parts() with the profile's.
+var parts: Array[String] = []
 
 var _yaw := PI
 var _spin := 0.0
@@ -106,6 +112,27 @@ func _ready() -> void:
 	_build_visual(visual)
 	_safe_position = global_position
 	_make_blob_shadow()
+	apply_parts(Parts.ids())
+
+
+func apply_parts(owned: Array[String]) -> void:
+	parts = owned.duplicate()
+	_on_parts_changed()
+
+
+func has_part(id: String) -> bool:
+	return parts.has(id)
+
+
+## Override to turn abilities and pieces of the model on or off to match `parts`.
+func _on_parts_changed() -> void:
+	pass
+
+
+## What the touch ability button says right now. Override when it depends
+## on where the character is.
+func current_ability_label() -> String:
+	return ability_label
 
 
 ## Override in subclasses to build the character's look.
@@ -150,6 +177,7 @@ func rebuild_visual() -> void:
 	for child in visual.get_children():
 		child.queue_free()
 	_build_visual(visual)
+	_on_parts_changed()
 
 
 func set_player_controlled(value: bool) -> void:
@@ -196,7 +224,7 @@ func _physics_process(delta: float) -> void:
 	var move_dir := Vector3.ZERO
 	var jump_pressed := false
 	var jump_held := false
-	if frozen:
+	if frozen or anchored:
 		_speed_mult = 1.0
 	elif puppet:
 		_speed_mult = 1.0

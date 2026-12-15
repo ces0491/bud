@@ -3,8 +3,10 @@ extends PlayableCharacter
 ## Bud: a stray robot dog who ran away from the Stormfair, where he was the
 ## "Amazing Mechanical Mutt". Patched together from carnival scrap: a lunchbox
 ## body, an old TV for a head, a radar-dish ear, a spring for one back leg and
-## a frayed cable for a tail. Small and quick, he fits through tiny gaps,
-## hovers on two soup-can jets while Jump is held, and scans for hidden gears.
+## a frayed cable for a tail. Small and quick, he fits through tiny gaps and
+## scans for hidden gears. The Barker kept some of his parts (see Parts):
+## with his soup-can jets back he hovers while Jump is held, and with his tail
+## plug back he can plug into a socket to power whatever it runs.
 
 const PAINT := Color(0.72, 0.2, 0.17)
 const CREAM := Color(0.93, 0.86, 0.7)
@@ -23,6 +25,8 @@ const MODEL := preload("res://models/bud.glb")
 
 const SCAN_RADIUS := 8.0
 const AUTO_SCAN_RADIUS := 3.5
+## How far from a socket's plug point Bud can be and still plug in.
+const PLUG_REACH := 1.6
 const FIDGETS: Array[String] = ["scratch", "chase", "glitch"]
 
 var _rig: ModelRig
@@ -63,16 +67,27 @@ var _spark_timer := 0.0
 var _action_seen := ""
 var _scan_cooldown := 0.0
 var _auto_scan_timer := 0.0
+var _cans_mesh: MeshInstance3D
+var _tail_mesh: MeshInstance3D
+## Where the plug sits at rest, in the visual's space (forward is +Z).
+var _plug_rest := Vector3.ZERO
+var _socket: PowerSocket
+var _broadcast_left := 0.0
 
 
 func _physics_process(delta: float) -> void:
+	# Plugged in, Bud stays put until the player walks or jumps him away.
+	if _socket != null and player_controlled and not frozen and not puppet:
+		if _get_player_move().length() > 0.3 or Input.is_action_just_pressed("jump"):
+			unplug()
 	super(delta)
 	_scan_cooldown = maxf(_scan_cooldown - delta, 0.0)
+	_broadcast_left = maxf(_broadcast_left - delta, 0.0)
 	if frozen or puppet:
 		return
 	if player_controlled:
 		if Input.is_action_just_pressed("ability"):
-			scan()
+			use_ability()
 	else:
 		# Following along, Bud's dish picks up hidden gears by itself.
 		_auto_scan_timer -= delta
@@ -90,8 +105,112 @@ func signature() -> void:
 	scan()
 
 
+## The ability button: unplugs if he's plugged in, plugs into a socket in
+## reach, and otherwise scans.
+func use_ability() -> void:
+	if _socket != null:
+		unplug()
+		return
+	var socket := socket_in_reach()
+	if socket != null:
+		plug_into(socket)
+	else:
+		scan()
+
+
+func current_ability_label() -> String:
+	if _socket != null:
+		return "UNPLUG"
+	if socket_in_reach() != null:
+		return "PLUG"
+	return ability_label
+
+
+func _on_parts_changed() -> void:
+	can_hover = has_part("jets")
+	if _cans_mesh:
+		_cans_mesh.visible = can_hover
+	var plug := has_part("plug")
+	if _tail_mesh:
+		_tail_mesh.visible = plug
+	if not plug:
+		unplug()
+
+
+# --- Sockets -------------------------------------------------------------------
+
+## The nearest free socket close enough to plug into, if he has his plug.
+func socket_in_reach() -> PowerSocket:
+	if not has_part("plug") or not is_on_floor():
+		return null
+	var best: PowerSocket = null
+	var best_dist := PLUG_REACH
+	for node in get_tree().get_nodes_in_group("sockets"):
+		var socket := node as PowerSocket
+		if socket == null or socket.is_taken():
+			continue
+		var to := socket.plug_point() - global_position
+		if absf(to.y) > 1.0:
+			continue
+		var dist := Vector2(to.x, to.z).length()
+		if dist < best_dist:
+			best_dist = dist
+			best = socket
+	return best
+
+
+## Backs up to the socket with his tail in it and powers it until unplug().
+func plug_into(socket: PowerSocket) -> void:
+	if _socket != null or socket.is_taken():
+		return
+	var out := socket.outward()
+	var spot := socket.plug_point() + out * Vector2(_plug_rest.x, _plug_rest.z).length()
+	spot.y = global_position.y
+	_socket = socket
+	anchored = true
+	velocity = Vector3.ZERO
+	set_facing(atan2(out.x, out.z))
+	var tw := create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(self, "global_position", spot, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_squash = Vector3(1.15, 0.85, 1.15)
+	socket.plug_in(self)
+	emote_happy(1.0)
+
+
+func unplug() -> void:
+	if _socket == null:
+		return
+	var socket := _socket
+	_socket = null
+	anchored = false
+	socket.pull_out()
+
+
+func is_plugged_in() -> bool:
+	return _socket != null
+
+
+func _teleport_to_partner() -> void:
+	unplug()
+	super()
+
+
+func _respawn() -> void:
+	unplug()
+	super()
+
+
+## The Barker's face on the screen for a while, when he talks over the
+## fair's channel.
+func show_broadcast(seconds: float) -> void:
+	_broadcast_left = maxf(_broadcast_left, seconds)
+	_screen.glitch(0.4)
+
+
 ## Radar sweep: reveals hidden gears nearby, or shows a trail of sparks
-## pointing toward the closest one.
+## pointing toward a part of his still lying about, or else the closest
+## hidden gear.
 func scan() -> void:
 	if _scan_cooldown > 0.0:
 		return
@@ -110,6 +229,15 @@ func scan() -> void:
 		elif d < nearest_dist:
 			nearest_dist = d
 			nearest = gear
+	# A missing part matters more than any gear, so the sparks point to it first.
+	if not found:
+		var part_dist := INF
+		for part: Node3D in get_tree().get_nodes_in_group("bud_parts"):
+			var d := global_position.distance_to(part.global_position)
+			if d < part_dist and d < 35.0:
+				part_dist = d
+				nearest = part
+				nearest_dist = d
 	if found:
 		emote_happy(1.5)
 		Sfx.play("bark", 1.0, 0.0, 0.08)
@@ -189,6 +317,10 @@ func _build_visual(root: Node3D) -> void:
 		flame.visible = false
 		_flames.append(flame)
 
+	_cans_mesh = _rig.mesh("cans_mesh")
+	_tail_mesh = _rig.mesh("tail_mesh")
+	_plug_rest = root.to_local(_plug.global_position)
+
 	_screen = BudScreen.new()
 	_screen.setup(SCREEN_SIZE, SCREEN_GLOW)
 	_rig.joint("screen").add_child(_screen)
@@ -264,7 +396,7 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 	var face := "happy" if happy else "open"
 	var look_px := Vector2.ZERO
 
-	_update_fidget(delta, grounded and t < 0.1 and action == "" and not hold_still)
+	_update_fidget(delta, grounded and t < 0.1 and action == "" and not hold_still and _socket == null)
 	if action == "signature":
 		# Scan: sit, dish spinning, radar on the screen.
 		pivot_z = 0.15
@@ -301,7 +433,7 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 			nod = 0.5
 			ear = 1.2
 			_spark_timer -= delta
-			if _spark_timer <= 0.0:
+			if _spark_timer <= 0.0 and has_part("plug"):
 				_spark_timer = 0.18
 				Fx.sparkle(self, _plug.global_position, Color(1.0, 0.85, 0.4), 6)
 	elif action == "ko":
@@ -400,6 +532,18 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 		_idle_time = 0.0
 		if action == "":
 			_look_target = Vector2.ZERO
+
+	if _socket != null:
+		# Plugged in: the cable held out straight into the socket, a bolt on
+		# the screen.
+		wag_size = 0.03
+		tail_lift = 0.0
+		ear = 1.0
+		dish_speed = 6.0
+		face = "power"
+	if _broadcast_left > 0.0:
+		face = "barker"
+		look_px = Vector2.ZERO
 
 	# Body: pitch and roll about the hips so the feet stay planted.
 	_pitch = lerpf(_pitch, pitch, k)

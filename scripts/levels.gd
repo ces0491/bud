@@ -12,8 +12,8 @@ const LIST: Array[Dictionary] = [
 		"scene": "res://scenes/levels/playground.tscn",
 		"music": "level",
 		"color": Palette.TEAL,
-		"story": "The Stormfair passed over Lantern Rock in the night and left gears scattered across the islands.\n\nRaff wants them, and so, for reasons of his own, does Bud. Collect what you can and reach the pennant at the top.",
-		"tip": "Raff double-jumps and punches crates open. Bud hovers, scans for hidden gears and fits through small gaps.",
+		"story": "The Stormfair passed over Lantern Rock in the night and dropped a robot dog with a television for a head. He came down hard. His jets came off, and so did a good many of his gears.\n\nRaff found him first. Raff finds most things first.",
+		"tip": "Raff double-jumps and punches crates open. Bud scans for hidden gears and fits through small gaps.",
 	},
 	{
 		"id": "workshop",
@@ -21,7 +21,7 @@ const LIST: Array[Dictionary] = [
 		"scene": "res://scenes/levels/workshop.tscn",
 		"music": "workshop",
 		"color": Palette.RED,
-		"story": "Under the big top runs the yard that keeps the Stormfair in the air: gates, lifts and a high striker nobody has rung in years.\n\nSome locks here want Raff's gauntlet and others want Bud's paw, so expect to swap a lot.",
+		"story": "Raff means to collect the Barker's reward, which means walking Bud into the Big Top. Bud doesn't object. The rest of his parts are aboard the Stormfair, and the Big Top is past all of them.\n\nThey came up the anchor chain into the Engine Yard, the works that keep the fair in the air.",
 		"tip": "If your partner can't follow, they'll wait for you. Press SWAP to go back for them.",
 	},
 	{
@@ -29,6 +29,30 @@ const LIST: Array[Dictionary] = [
 		"name": "The Midway",
 		"scene": "",
 		"color": Palette.SIGNAL,
+	},
+	{
+		"id": "mirrors",
+		"name": "The Hall of Mirrors",
+		"scene": "",
+		"color": Palette.NEON_PINK,
+	},
+	{
+		"id": "ghost_train",
+		"name": "The Ghost Train",
+		"scene": "",
+		"color": Palette.INDIGO,
+	},
+	{
+		"id": "big_wheel",
+		"name": "The Big Wheel",
+		"scene": "",
+		"color": Palette.BRASS,
+	},
+	{
+		"id": "rigging",
+		"name": "The Rigging",
+		"scene": "",
+		"color": Palette.STORM,
 	},
 	{
 		"id": "bigtop",

@@ -1,0 +1,170 @@
+@tool
+class_name BudPart
+extends Area3D
+## One of Bud's missing parts (see Parts), turning slowly under a beam of
+## light so it can be spotted from a distance. Either character can pick it
+## up; the game scene records it, gives Bud the ability back and shows its
+## card. The game scene removes it when the profile already has the part.
+
+signal collected(part_id: String, by: PlayableCharacter)
+
+@export_enum("jets", "plug") var part_id := "jets":
+	set(value):
+		part_id = value
+		if is_inside_tree():
+			_build()
+
+const BEAM_HEIGHT := 7.0
+
+var _root: Node3D
+var _beam: MeshInstance3D
+var _time := 0.0
+var _taken := false
+
+
+func _enter_tree() -> void:
+	if not Engine.is_editor_hint():
+		add_to_group("bud_parts")
+
+
+func _ready() -> void:
+	collision_layer = 0
+	collision_mask = 2
+	var cs := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = 0.6
+	cs.shape = shape
+	add_child(cs)
+	_build()
+	if not Engine.is_editor_hint():
+		body_entered.connect(_on_body_entered)
+
+
+func _build() -> void:
+	if _root:
+		_root.queue_free()
+	if _beam:
+		_beam.queue_free()
+	_root = Node3D.new()
+	add_child(_root)
+	match part_id:
+		"jets":
+			_build_jets()
+		"plug":
+			_build_plug()
+	_beam = MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.42
+	cyl.bottom_radius = 0.42
+	cyl.height = BEAM_HEIGHT
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	cyl.radial_segments = 20
+	_beam.mesh = cyl
+	_beam.material_override = _beam_material()
+	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_beam.position.y = BEAM_HEIGHT * 0.5 - 0.6
+	add_child(_beam)
+
+
+## Teal light, strongest at the foot of the beam and fading out upward.
+func _beam_material() -> StandardMaterial3D:
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color(Palette.GLOW_TEAL, 0.0), Color(Palette.GLOW_TEAL, 0.32)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.width = 4
+	tex.height = 64
+	tex.fill_from = Vector2(0, 0)
+	tex.fill_to = Vector2(0, 1)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_texture = tex
+	return m
+
+
+## His two soup-can jets on a strap, about three times life size.
+func _build_jets() -> void:
+	var chrome := Toon.make(Color(0.78, 0.8, 0.86), 0.15, 0.4, 0.9)
+	var paint := Toon.make(Color(0.72, 0.2, 0.17), 0.15)
+	var cream := Toon.make(Palette.CREAM, 0.15)
+	var iron := Toon.make(Palette.IRON)
+	var leather := Toon.make(Palette.WOOD_DARK)
+	for side: float in [-1.0, 1.0]:
+		var x := side * 0.15
+		_mesh(Toon.rounded_cylinder(0.13, 0.34, 0.03, 24, 2), chrome, Vector3(x, 0, 0))
+		var label := paint if side < 0.0 else cream
+		var stripe := cream if side < 0.0 else paint
+		_mesh(Toon.cylinder(0.137, 0.137, 0.15), label, Vector3(x, 0.015, 0))
+		_mesh(Toon.cylinder(0.139, 0.139, 0.035), stripe, Vector3(x, 0.015, 0))
+		_mesh(Toon.cylinder(0.09, 0.13, 0.07), iron, Vector3(x, -0.2, 0))
+	_mesh(Toon.rounded_box(Vector3(0.5, 0.06, 0.05), 0.02, 2), leather, Vector3(0, 0.08, 0.13))
+	_mesh(Toon.rounded_box(Vector3(0.5, 0.06, 0.05), 0.02, 2), leather, Vector3(0, 0.08, -0.13))
+
+
+## A coil of frayed cable ending in his plug, a bit over life size.
+func _build_plug() -> void:
+	_root.scale = Vector3.ONE * 1.3
+	var rubber := Toon.make(Color(0.11, 0.11, 0.13), 0.1, 0.45)
+	var tape := Toon.make(Palette.CREAM, 0.15)
+	var iron := Toon.make(Palette.IRON, 0.1)
+	var brass := Toon.make(Palette.BRASS, 0.3, 0.4, 0.9)
+	for i in 3:
+		var loop := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.17 - i * 0.012
+		torus.outer_radius = 0.215 - i * 0.012
+		loop.mesh = torus
+		loop.material_override = rubber
+		loop.position.y = -0.12 + i * 0.05
+		_root.add_child(loop)
+	_mesh(Toon.cylinder(0.026, 0.026, 0.06), tape, Vector3(0.19, -0.02, 0), Vector3(PI / 2, 0, 0))
+	# The free end rises out of the coil to the plug.
+	_mesh(Toon.cylinder(0.022, 0.022, 0.26), rubber, Vector3(0.05, 0.08, 0.0), Vector3(0, 0, 0.9))
+	_mesh(Toon.rounded_box(Vector3(0.15, 0.11, 0.16), 0.035, 3), iron, Vector3(-0.08, 0.2, 0))
+	for z: float in [-0.036, 0.036]:
+		_mesh(Toon.rounded_box(Vector3(0.1, 0.04, 0.018), 0.006, 2), brass, Vector3(-0.19, 0.2, z))
+
+
+func _mesh(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	_root.add_child(mi)
+
+
+func _physics_process(delta: float) -> void:
+	if _taken:
+		return
+	_time += delta
+	_root.rotation.y += 1.2 * delta
+	_root.position.y = sin(_time * 2.0) * 0.08
+	if Engine.is_editor_hint():
+		return
+	if fmod(_time, 1.6) < delta:
+		Fx.sparkle(self, global_position + Vector3.UP * 0.1, Palette.GLOW_TEAL, 3)
+
+
+func _on_body_entered(body: Node3D) -> void:
+	if _taken or not body is PlayableCharacter:
+		return
+	_taken = true
+	remove_from_group("bud_parts")
+	set_deferred("monitoring", false)
+	collected.emit(part_id, body as PlayableCharacter)
+	Sfx.play("part", 1.0, 0.0, 0.0)
+	Fx.sparkle(self, _root.global_position, Palette.GLOW_TEAL, 30)
+	Fx.ring_pop(self, _root.global_position, Palette.BULB, 2.4)
+	var tw := create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.set_parallel(true)
+	tw.tween_property(_root, "position:y", _root.position.y + 1.2, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_root, "rotation:y", _root.rotation.y + TAU * 2.0, 0.4)
+	tw.tween_property(_beam, "scale", Vector3(0.0, 1.0, 0.0), 0.4)
+	tw.chain().tween_property(_root, "scale", Vector3.ZERO, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(queue_free)

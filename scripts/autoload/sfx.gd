@@ -39,6 +39,12 @@ func _ready() -> void:
 	_streams["scan"] = _scan()
 	_streams["smash"] = _smash()
 	_streams["bell"] = _bell()
+	# A part of Bud's coming back: the brass climbing to the top of A major.
+	_streams["part"] = _notes([440.0, 554.37, 659.25, 880.0, 0.0, 1108.73, 1318.51],
+			[0.09, 0.09, 0.09, 0.14, 0.04, 0.12, 0.7], 0.34, true)
+	_streams["broadcast"] = _tannoy()
+	_streams["plug"] = _zap(true)
+	_streams["unplug"] = _zap(false)
 
 
 func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0, variation: float = 0.05) -> void:
@@ -222,6 +228,63 @@ func _bell() -> AudioStreamWAV:
 		for p: Array in partials:
 			v += sin(TAU * f * float(p[0]) * t) * float(p[1]) * exp(-t * float(p[2]))
 		s[i] = v * minf(t / 0.002, 1.0) * 0.22
+	return _to_wav(s)
+
+
+func _tannoy() -> AudioStreamWAV:
+	# The fair's PA cutting in: a crackle, then a two-note chime through a
+	# tinny horn speaker over mains hum.
+	var duration := 1.0
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var hiss := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		if t < 0.1:
+			hiss = lerpf(hiss, randf_range(-1.0, 1.0), 0.7)
+			v += hiss * (1.0 - t / 0.1) * 0.5
+		for note: Array in [[0.08, 659.25], [0.42, 523.25]]:
+			var tn: float = t - float(note[0])
+			if tn < 0.0:
+				continue
+			var ph := TAU * float(note[1]) * tn
+			# Odd harmonics and a hard clip give the horn-speaker honk.
+			var tone := clampf((sin(ph) + 0.5 * sin(ph * 3.0) + 0.25 * sin(ph * 5.0)) * 1.4, -1.0, 1.0)
+			v += tone * minf(tn / 0.006, 1.0) * exp(-tn * 4.5) * 0.45
+		v += sin(TAU * 100.0 * t) * 0.04 * minf(t / 0.05, 1.0) * (1.0 - t / duration)
+		s[i] = v * 0.5
+	return _to_wav(s)
+
+
+func _zap(plugging_in: bool) -> AudioStreamWAV:
+	# Bud's plug going in (a clunk, then a rising buzz) or coming out (a pop
+	# and the buzz dying away).
+	var duration := 0.45 if plugging_in else 0.3
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var phase := 0.0
+	var thump := 0.0
+	var crack := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var u := t / duration
+		var f := lerpf(70.0, 150.0, u) if plugging_in else lerpf(150.0, 45.0, u)
+		phase += TAU * f / RATE
+		thump += TAU * lerpf(110.0, 50.0, u) / RATE
+		# A buzzy saw from a few harmonics.
+		var buzz := 0.0
+		for h in range(1, 7):
+			buzz += sin(phase * h) / h
+		var level := (minf(t / 0.03, 1.0) * (1.0 - u * 0.6)) if plugging_in else (1.0 - u) * (1.0 - u)
+		crack *= 0.75
+		if randf() < 0.01:
+			crack = randf_range(-1.0, 1.0)
+		var v := buzz * level * 0.35 + crack * 0.35 * (1.0 - u)
+		v += sin(thump) * exp(-t * 30.0) * (0.8 if plugging_in else 0.4)
+		s[i] = v * 0.55
 	return _to_wav(s)
 
 
