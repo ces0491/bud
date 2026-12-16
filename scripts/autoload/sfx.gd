@@ -28,11 +28,10 @@ func _ready() -> void:
 	_streams["whoosh"] = _whoosh()
 	_streams["pop"] = _sweep(900.0, 320.0, 0.09, 0.4)
 	_streams["click"] = _notes([1568.0], [0.07], 0.3)
-	# The music is in C major. These dip into C minor and turn back to
-	# major at the end, the way a carnival band rounds off a flourish.
-	_streams["cheer"] = _notes([1046.5, 1244.51, 1567.98, 1318.51, 1567.98, 2093.0],
+	# Brass flourishes in C major, the key the band plays the levels in.
+	_streams["cheer"] = _notes([1046.5, 1318.51, 1567.98, 1318.51, 1567.98, 2093.0],
 			[0.07, 0.07, 0.07, 0.1, 0.07, 0.4], 0.32, true)
-	_streams["fanfare"] = _notes([783.99, 1046.5, 1244.51, 1174.66, 0.0, 1046.5, 1318.51, 1567.98],
+	_streams["fanfare"] = _notes([783.99, 1046.5, 1318.51, 1567.98, 0.0, 1318.51, 1567.98, 2093.0],
 			[0.11, 0.11, 0.11, 0.26, 0.05, 0.12, 0.12, 0.8], 0.36, true)
 	_streams["switch"] = _notes([783.99, 1046.5, 1318.5], [0.08, 0.08, 0.3], 0.38)
 	_streams["reveal"] = _notes([1318.5, 1568.0, 2093.0, 2637.0], [0.05, 0.05, 0.05, 0.3], 0.3)
@@ -54,6 +53,8 @@ func _ready() -> void:
 	_streams["gust"] = _gust()
 	_streams["checkpoint"] = _notes([1046.5, 1567.98, 2093.0], [0.07, 0.07, 0.45], 0.3)
 	_streams["clank"] = _clank()
+	_streams["swing"] = _swing()
+	_streams["punch"] = _punch()
 
 
 func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0, variation: float = 0.05) -> void:
@@ -419,6 +420,43 @@ func _clank() -> AudioStreamWAV:
 		if randf() < 0.004 * exp(-t * 3.0):
 			rattle = randf_range(-1.0, 1.0)
 		s[i] = (v * 0.3 + rattle * 0.5) * minf(t / 0.002, 1.0) * 0.6
+	return _to_wav(s)
+
+
+func _swing() -> AudioStreamWAV:
+	# A fist cutting the air: noise that brightens and swells as it goes.
+	var duration := 0.18
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var y := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var u := t / duration
+		y = lerpf(y, randf_range(-1.0, 1.0), lerpf(0.06, 0.55, u))
+		s[i] = y * pow(sin(PI * u), 1.5) * 0.55
+	return _to_wav(s)
+
+
+func _punch() -> AudioStreamWAV:
+	# The gauntlet landing: a deep thump that drops in pitch, a crack at the
+	# front, and the brass ringing under it.
+	var duration := 0.5
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var phase := 0.0
+	var crack := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		phase += TAU * (46.0 + 130.0 * exp(-t * 26.0)) / RATE
+		var thump := sin(phase) * exp(-t * 12.0)
+		crack = lerpf(crack, randf_range(-1.0, 1.0), 0.75)
+		var snap := crack * exp(-t * 55.0)
+		var ring := 0.0
+		for q: Array in [[392.0, 1.0, 9.0], [943.0, 0.5, 13.0], [1489.0, 0.35, 17.0]]:
+			ring += sin(TAU * float(q[0]) * t) * float(q[1]) * exp(-t * float(q[2]))
+		s[i] = (thump * 0.85 + snap * 0.55 + ring * 0.12) * minf(t / 0.0015, 1.0)
 	return _to_wav(s)
 
 

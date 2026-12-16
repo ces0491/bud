@@ -71,7 +71,7 @@ Input Map). Touch buttons press the same actions.
 `title.tscn` (the lobby) → `main.tscn` (loads the chosen level) → Level Complete → next level, or
 back to the lobby on the Big Wheel
 
-- The lobby is a fairground on its own rock. It opens with the camera coming in over the storm as
+- The lobby is a fairground on its own rock. It opens with the camera coming in over the clouds as
   the BUD sign flickers on; any key, click or tap skips that. Its menu is a stack of tickets: Continue
   (Play with no save, which starts Level 1), Levels, How to play, Settings and Credits. Each page
   moves the camera to its own corner of the fair: the Big Wheel, with a gondola per level, for
@@ -94,6 +94,7 @@ scenes/
   levels/playground.tscn   Level 1: Lantern Rock
   levels/workshop.tscn     Level 2: The Engine Yard
   levels/midway.tscn       Level 3: The Midway
+  sunny_day.tres           The Environment every level and the lobby share: day sky, light fog, glow
 scripts/
   autoload/                Global singletons (see below)
   characters/              PlayableCharacter base, Raff, Bud, BudScreen, ModelRig
@@ -104,10 +105,10 @@ scripts/
   ui/                      HUD, touch controls, shared UiStyle, StarIcon, TicketButton
   levels.gd                Level list (order, names, scenes, music, story text)
   parts.gd                 Bud's missing parts: which level each is in, and its card and Barker lines
-  palette.gd               Shared colours (dusk sky, brass, signal orange, carnival neon)
+  palette.gd               Shared colours (brass, signal orange, carnival neon, and darks for menus and ironwork)
   toon.gd                  Materials + procedural meshes (rounded box/cylinder, star)
-  fx.gd                    One-shot particles (dust, sparkle, confetti, ring pop)
-  camera_rig.gd            Third-person orbit camera that finds a way under, over or past scenery
+  fx.gd                    One-shot effects (dust, sparkle, confetti, ring pop, punch impact and smear, hit-stop)
+  camera_rig.gd            Third-person orbit camera that finds a way under, over or past scenery, and shakes on a heavy hit
   main.gd                  Game scene logic (spawning, swapping, gears, finishing)
 models/
   raff.glb, bud.glb        Skinned character models, exported by the scripts in tools/blender
@@ -117,10 +118,12 @@ tools/                     Godot ignores this folder
   blender/modelkit.py      Shared shapes, skinning and export for the model scripts
   blender/raff.py, bud.py  Build each character's model in Blender
 shaders/
-  toon.gdshader            Banded toon lighting with rim and specular, used for almost everything
+  toon.gdshader            Banded toon lighting with rim and specular, used for almost everything; corrected
+                           under Compatibility (the web build) to match Mobile
   crt_screen.gdshader      Bud's pixel TV face: scanlines, static, rolling bar, glitch tearing
-  cloud_sea.gdshader       The storm-cloud sea below the islands, with slow glows of lightning
-  dusk_sky.gdshader        The sky: dusk gradient, sun glow, high cloud and a ring of storm clouds
+  cloud_sea.gdshader       The sea of white cloud below the islands
+  day_sky.gdshader         The sky: blue gradient, sun, fair-weather clouds overhead, and towers of
+                           cloud on the horizon that turn to storm behind the Stormfair
 ```
 
 ### Autoloads (in this order)
@@ -131,7 +134,7 @@ shaders/
 | `PlayerProfile` | Current level, per-level progress and the parts found. Saved to `user://profile.cfg` |
 | `Settings` | Music / SFX volume and audio buses. Saved to `user://settings.cfg`. Must load before `Sfx` and `Music` |
 | `Sfx` | Synthesised sound effects: `Sfx.play("jump")` |
-| `Music` | Synthesised background music (one swung ragtime tune in C major, in four arrangements), generated on a worker thread: `Music.play("level")` |
+| `Music` | Synthesised background music (a brass band playing one march-time tune in C major, in four arrangements), generated on a worker thread: `Music.play("level")` |
 
 Save data lives in `user://`, so it is per device and not part of the repo.
 
@@ -148,7 +151,8 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   call `_on_dive_landed()` when it lands. `Raff` and `Bud` build their looks in `_build_visual()` and
   animate in `_animate()`.
 - **Raff** can double-jump. His Ability is a gauntlet punch, which breaks scrap crates and rings high
-  strikers. Anything punchable joins the `punchable` group and has `punch_radius`, `punch_target()` and
+  strikers. He steps into it unless that would take him off an edge, and a punch that connects
+  freezes the game for a moment (`Fx.hit_stop()`) and shakes the camera. Anything punchable joins the `punchable` group and has `punch_radius`, `punch_target()` and
   `punched(by)`. With the striker weight bolted on, the Ability in mid-air slams him straight down;
   where he lands, anything in the `slammable` group (`slam_radius`, `slam_target()`, `slammed(by)`) is
   set off and anything punchable beside him is punched.
@@ -276,7 +280,7 @@ Each script holds its character's joint positions, meshes and skinning. The shap
 | `steam_vent.gd` | Node3D | Grate that hisses and glows (`warn`), then blasts a column of steam (`blast`) every `period`, offset by `phase` |
 | `spark_coil.gd` | StaticBody3D | Tesla coil that crackles while it charges, then hits anyone inside the ring on the floor (`radius`) |
 | `storm_gust.gd` | Area3D | Box of open air, origin at its bottom. Streaks warn of each gust, which then pushes characters along `direction` |
-| `windup.gd` | Node3D | The Barker's tin wind-up. Marches to `patrol` and back; punchable and jammable |
+| `windup.gd` | Node3D | The Barker's iron wind-up bruiser. Stomps to `patrol` and back; punchable and jammable |
 | `loose_gear.gd` | Area3D | A gear knocked loose by a hit. `main.gd` spawns these; they aren't placed in levels |
 
 Characters use physics **layer 2**; the world uses **layer 1**. Gameplay areas use mask 2.

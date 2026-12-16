@@ -1,10 +1,11 @@
 extends Node3D
 ## The lobby, where the game opens: a fairground on its own rock over the
-## storm at dusk, with Raff and Bud waiting on a stage under the BUD sign.
+## clouds on a sunny afternoon, with Raff and Bud waiting on a stage under the
+## BUD sign.
 ## Each menu page has its own corner of the fair and the camera travels to
 ## it: the Big Wheel to choose a level, the noticeboard for how to play, the
 ## ticket booth for settings and the balloons for the credits. It opens with
-## the camera coming in over the storm as the sign lights up; any key, click
+## the camera coming in over the clouds as the sign lights up; any key, click
 ## or tap skips that.
 
 const GAME_SCENE := "res://scenes/main.tscn"
@@ -609,10 +610,10 @@ func _build_ui() -> void:
 	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_ui)
-	# A dark wash down the left side, so the menu reads over the fair.
+	# A dark wash down the left side, so the menu reads over the sunny fair.
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	grad.colors = PackedColorArray([Color(Palette.INK, 0.82), Color(Palette.INK, 0.5), Color(Palette.INK, 0.0)])
+	grad.offsets = PackedFloat32Array([0.0, 0.65, 1.0])
+	grad.colors = PackedColorArray([Color(Palette.INK, 0.8), Color(Palette.INK, 0.55), Color(Palette.INK, 0.0)])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.width = 256
@@ -659,6 +660,7 @@ func _wrap(col: Control, width: float = PANEL_WIDTH) -> Control:
 func _heading(text: String, size: int, color: Color, outline: bool = false) -> Label:
 	var l := UiStyle.label(text, size, color, outline)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_shadow(l)
 	return l
 
 
@@ -666,7 +668,17 @@ func _body(text: String, size: int, color: Color) -> Label:
 	var l := UiStyle.label(text, size, color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_shadow(l)
 	return l
+
+
+## A soft shadow under page text, so it reads where the wash thins out over
+## the bright sky.
+func _shadow(l: Label) -> void:
+	l.add_theme_color_override("font_shadow_color", Color(Palette.INK, 0.7))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	l.add_theme_constant_override("shadow_outline_size", 6)
 
 
 func _gap(height: float) -> Control:

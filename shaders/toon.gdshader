@@ -15,8 +15,29 @@ uniform float rim_strength : hint_range(0.0, 1.0) = 0.25;
 uniform float bounce_light : hint_range(0.0, 1.0) = 0.2;
 uniform float emission_strength = 0.0;
 
+// Compatibility (the web build) hands light() a sun or fill LIGHT_COLOR pi
+// times stronger than Mobile does, so lit surfaces there came out washed out.
+// Lamps match. Measured with Godot 4.7.2: with this, lit grass in Lantern Rock
+// matches Mobile to within 0.02 per channel.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const float SUN_SCALE = 1.0 / (PI * PI);
+#else
+const float SUN_SCALE = 1.0 / PI;
+#endif
+
+// Compatibility also turns vertex and instance colours to linear as if they
+// were sRGB, where Mobile passes them through, which darkened the plank decks.
+// This turns them back.
+vec3 vertex_tint(vec3 c) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return mix(12.92 * c, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+#else
+	return c;
+#endif
+}
+
 void fragment() {
-	vec3 base = albedo.rgb * COLOR.rgb;
+	vec3 base = albedo.rgb * vertex_tint(COLOR.rgb);
 	ALBEDO = base;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
@@ -38,10 +59,11 @@ void light() {
 	// carries the distance falloff, so a band there would end in a hard edge
 	// at the light's range.
 	vec3 band = LIGHT_IS_DIRECTIONAL ? mix(shade_tint.rgb, vec3(1.0), lit) : vec3(lit);
-	DIFFUSE_LIGHT += band * LIGHT_COLOR / PI;
+	float scale = LIGHT_IS_DIRECTIONAL ? SUN_SCALE : 1.0 / PI;
+	DIFFUSE_LIGHT += band * LIGHT_COLOR * scale;
 
 	vec3 h = normalize(LIGHT + VIEW);
 	float spec = pow(clamp(dot(NORMAL, h), 0.0, 1.0), gloss);
 	spec = smoothstep(0.25, 0.55, spec);
-	SPECULAR_LIGHT += spec * specular_strength * ATTENUATION * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += spec * specular_strength * ATTENUATION * LIGHT_COLOR * scale;
 }

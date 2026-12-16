@@ -1,64 +1,69 @@
 extends Node
 ## Background music, composed and synthesised in code at startup on a
-## background thread, so the game never stalls. One bright, swung tune in C
-## major, ragtime-style, with two minor turns: an F minor at the end of the
-## first half and an A minor and E7 four bars from the end. Four arrangements:
-##   "menu"     - calliope, organ and walking bass, no drums (title screen)
-##   "level"    - calliope lead, organ stabs, walking bass and brushed drums
-##   "workshop" - a fourth higher and faster, with an organ lead
-##   "midway"   - a tone higher, with a heavier swing
+## background thread, so the game never stalls. A brass band playing one
+## bright march-time tune in major: cornet lead, horns on the off-beats, tuba
+## on the beat, bass drum, snare and a cymbal at the top of each half. Four
+## arrangements:
+##   "menu"     - flugelhorn lead, held horn chords and tuba, no drums (title)
+##   "level"    - cornet lead and the full band
+##   "workshop" - a tone lower and faster, with a trombone lead
+##   "midway"   - in F, the cornet an octave down and a glockenspiel doubling it
 ## Usage: Music.play("level")
 
 const RATE := 16000
 const NYQUIST := RATE * 0.5
 
-# Chord name -> bass root, semitones from the root to the third, and the three
-# notes the organ plays. All MIDI note numbers.
+# Chord name -> tuba root and the three notes the horns play. All MIDI note
+# numbers.
 const CHORDS := {
-	"C": {"root": 48, "third": 4, "voicing": [55, 60, 64]},
-	"C7": {"root": 48, "third": 4, "voicing": [58, 60, 64]},
-	"Dm": {"root": 50, "third": 3, "voicing": [57, 62, 65]},
-	"D7": {"root": 50, "third": 4, "voicing": [54, 60, 62]},
-	"E7": {"root": 40, "third": 4, "voicing": [56, 59, 62]},
-	"F": {"root": 41, "third": 4, "voicing": [57, 60, 65]},
-	"Fm": {"root": 41, "third": 3, "voicing": [56, 60, 65]},
-	"G7": {"root": 43, "third": 4, "voicing": [53, 59, 62]},
-	"Am": {"root": 45, "third": 3, "voicing": [57, 60, 64]},
-	"A7": {"root": 45, "third": 4, "voicing": [55, 61, 64]},
+	"C": {"root": 36, "voicing": [55, 60, 64]},
+	"F": {"root": 41, "voicing": [57, 60, 65]},
+	"G7": {"root": 43, "voicing": [53, 59, 62]},
+	"A7": {"root": 45, "voicing": [55, 61, 64]},
+	"D7": {"root": 38, "voicing": [54, 60, 62]},
 }
-const PROGRESSION := ["C", "A7", "Dm", "G7", "C", "C7", "F", "Fm", "C", "A7", "D7", "G7", "Am", "E7", "Dm", "G7"]
-# Melody: [start beat, MIDI note, length in beats], written in straight
-# eighths. Off-beat eighths are pushed late when the track is rendered.
+const PROGRESSION := ["C", "C", "F", "C", "G7", "G7", "C", "C", "F", "F", "C", "A7", "D7", "G7", "C", "G7"]
+# Melody: [start beat, MIDI note, length in beats].
 const MELODY := [
-	[0, 72, 1.5], [1.5, 76, 0.5], [2, 79, 1], [3, 76, 1],
-	[4, 73, 1.5], [5.5, 76, 0.5], [6, 79, 1], [7, 81, 1],
-	[8, 77, 1.5], [9.5, 76, 0.5], [10, 74, 0.5], [10.5, 77, 0.5], [11, 81, 1],
-	[12, 79, 1], [13, 77, 0.5], [13.5, 74, 0.5], [14, 71, 1], [15, 67, 1],
-	[16, 72, 1.5], [17.5, 76, 0.5], [18, 79, 1], [19, 84, 1],
-	[20, 82, 1.5], [21.5, 79, 0.5], [22, 76, 1], [23, 72, 1],
-	[24, 81, 1], [25, 77, 0.5], [25.5, 81, 0.5], [26, 84, 1.5], [27.5, 81, 0.5],
-	[28, 80, 1.5], [29.5, 77, 0.5], [30, 72, 2],
-	[32, 76, 1], [33, 79, 0.5], [33.5, 76, 0.5], [34, 72, 1], [35, 76, 1],
-	[36, 79, 1], [37, 81, 0.5], [37.5, 79, 0.5], [38, 76, 1], [39, 73, 1],
-	[40, 74, 1.5], [41.5, 78, 0.5], [42, 81, 1], [43, 84, 1],
-	[44, 83, 1], [45, 81, 0.5], [45.5, 79, 0.5], [46, 77, 1], [47, 74, 1],
-	[48, 76, 1.5], [49.5, 72, 0.5], [50, 69, 1], [51, 72, 1],
-	[52, 71, 1.5], [53.5, 68, 0.5], [54, 71, 1], [55, 74, 1],
-	[56, 77, 1], [57, 76, 0.5], [57.5, 74, 0.5], [58, 77, 1], [59, 81, 1],
-	[60, 79, 1.5], [61.5, 77, 0.5], [62, 74, 0.5], [62.5, 71, 0.5], [63, 67, 1],
+	[0, 67, 0.5], [0.5, 72, 0.5], [1, 76, 1], [2, 79, 1.5], [3.5, 76, 0.5],
+	[4, 79, 1], [5, 81, 0.5], [5.5, 79, 0.5], [6, 76, 1], [7, 72, 1],
+	[8, 77, 1], [9, 81, 1], [10, 84, 1.5], [11.5, 81, 0.5],
+	[12, 79, 1], [13, 76, 0.5], [13.5, 77, 0.5], [14, 79, 2],
+	[16, 74, 1], [17, 77, 1], [18, 79, 1], [19, 83, 1],
+	[20, 84, 1.5], [21.5, 83, 0.5], [22, 81, 1], [23, 79, 1],
+	[24, 76, 1], [25, 79, 0.5], [25.5, 76, 0.5], [26, 72, 1], [27, 74, 1],
+	[28, 76, 2], [30, 72, 1], [31, 67, 1],
+	[32, 69, 0.5], [32.5, 72, 0.5], [33, 77, 1], [34, 81, 1.5], [35.5, 79, 0.5],
+	[36, 77, 1], [37, 76, 0.5], [37.5, 77, 0.5], [38, 81, 2],
+	[40, 79, 1], [41, 84, 1], [42, 79, 1], [43, 76, 1],
+	[44, 73, 1], [45, 76, 1], [46, 79, 1], [47, 81, 1],
+	[48, 78, 1.5], [49.5, 81, 0.5], [50, 84, 1], [51, 81, 1],
+	[52, 79, 1], [53, 77, 0.5], [53.5, 76, 0.5], [54, 74, 1], [55, 71, 1],
+	[56, 72, 1], [57, 76, 1], [58, 79, 1], [59, 84, 1],
+	[60, 83, 1.5], [61.5, 79, 0.5], [62, 74, 1], [63, 71, 1],
 ]
-# Organ drawbars: weights of harmonics 1 to 4.
-const PAD_STOPS := [1.0, 0.4, 0.15, 0.0]
-const STAB_STOPS := [1.0, 0.7, 0.4, 0.25]
-const LEAD_STOPS := [1.0, 0.5, 0.3, 0.15]
-# "swing" is where an off-beat eighth lands, as a fraction of the beat: 0.5 is
-# straight and 0.667 a full triplet swing.
+# "lead" is the instrument; "octave" moves the melody by whole octaves.
+# "comp" is "oompah" (horns on 2 and 4) or "held" (horn chords through the
+# bar). "bounce" is where an off-beat eighth lands, as a fraction of the beat:
+# 0.5 is straight, a little more gives the band some lift.
 const ARRANGEMENTS := {
-	"menu": {"bpm": 108.0, "swing": 0.6, "transpose": 0, "lead": "calliope", "lead_vol": 0.09, "drums": false, "comp": "pad"},
-	"level": {"bpm": 138.0, "swing": 0.62, "transpose": 0, "lead": "calliope", "lead_vol": 0.13, "drums": true, "comp": "stabs"},
-	"workshop": {"bpm": 148.0, "swing": 0.62, "transpose": 5, "lead": "organ", "lead_vol": 0.1, "drums": true, "comp": "stabs"},
-	"midway": {"bpm": 128.0, "swing": 0.65, "transpose": 2, "lead": "calliope", "lead_vol": 0.12, "drums": true, "comp": "stabs"},
+	"menu": {"bpm": 112.0, "bounce": 0.5, "transpose": 0, "lead": "flugel", "octave": 0, "lead_vol": 0.13, "drums": false, "comp": "held", "glock": false},
+	"level": {"bpm": 132.0, "bounce": 0.53, "transpose": 0, "lead": "cornet", "octave": 0, "lead_vol": 0.15, "drums": true, "comp": "oompah", "glock": false},
+	"workshop": {"bpm": 140.0, "bounce": 0.5, "transpose": -2, "lead": "trombone", "octave": -1, "lead_vol": 0.17, "drums": true, "comp": "oompah", "glock": false},
+	"midway": {"bpm": 126.0, "bounce": 0.55, "transpose": 5, "lead": "cornet", "octave": -1, "lead_vol": 0.14, "drums": true, "comp": "oompah", "glock": true},
 }
+# Brass tone: how bright each instrument gets once a note has opened up, and
+# how many harmonics its wavetables hold (kept under the Nyquist limit for
+# its highest notes).
+const BRASS := {
+	"cornet": {"bright": 0.75, "harmonics": 5, "attack": 0.03},
+	"flugel": {"bright": 0.45, "harmonics": 5, "attack": 0.05},
+	"trombone": {"bright": 0.8, "harmonics": 8, "attack": 0.04},
+	"horn": {"bright": 0.5, "harmonics": 8, "attack": 0.025},
+	"tuba": {"bright": 0.55, "harmonics": 10, "attack": 0.02},
+}
+const TABLE_SIZE := 512
+const BRIGHT_STEPS := 8
 
 @export var volume_db := -14.0
 @export var fade_time := 1.2
@@ -122,6 +127,8 @@ func _start(track: String) -> void:
 
 
 func _generate_all() -> void:
+	for name: String in BRASS:
+		_tables[name] = _brass_tables(BRASS[name]["harmonics"])
 	# In the order ARRANGEMENTS lists them: the menu first, since the title
 	# screen asks for it straight away.
 	for track: String in ARRANGEMENTS:
@@ -138,12 +145,14 @@ func _on_track_ready(track: String, stream: AudioStreamWAV) -> void:
 # --- Composition -----------------------------------------------------------------
 
 var _transpose := 0
-var _swing := 0.5
+var _bounce := 0.5
+## Instrument name -> its wavetables, dullest to brightest.
+var _tables := {}
 
 
 func _compose(arrangement: Dictionary) -> AudioStreamWAV:
 	_transpose = arrangement["transpose"]
-	_swing = arrangement["swing"]
+	_bounce = arrangement["bounce"]
 	var beat := 60.0 / float(arrangement["bpm"])
 	var bars := PROGRESSION.size()
 	var n := int(bars * 4 * beat * RATE)
@@ -154,55 +163,55 @@ func _compose(arrangement: Dictionary) -> AudioStreamWAV:
 
 	var drums: bool = arrangement["drums"]
 	var kick := _kick_hit()
-	var swish := _swish_hit(rng, 1.6 * beat)
-	var slaps := [_slap_hit(rng), _slap_hit(rng)]
-	var rides := [_ride_hit(rng), _ride_hit(rng)]
+	var snares := [_snare_hit(rng), _snare_hit(rng)]
+	var crash := _crash_hit(rng)
 
 	for bar in bars:
 		var chord: Dictionary = CHORDS[PROGRESSION[bar]]
-		var next: Dictionary = CHORDS[PROGRESSION[(bar + 1) % bars]]
 		var t0 := bar * 4 * beat
 
-		# Walking bass: root, third, fifth, then a half step into the next root,
-		# from below on even bars and above on odd ones.
+		# Tuba: the root on 1 and the fifth on 3. Held chords get a longer note.
 		var root: int = chord["root"]
-		var approach: int = int(next["root"]) + (-1 if bar % 2 == 0 else 1)
-		var walk := [root, root + int(chord["third"]), root + 7, approach]
-		for b in 4:
-			_bass(buf, t0 + b * beat, 0.92 * beat, _hz(walk[b]), 0.22 if b == 0 else 0.18)
+		var held: bool = arrangement["comp"] == "held"
+		_brass(buf, t0, (1.8 if held else 0.8) * beat, _hz(root), 0.2, "tuba")
+		_brass(buf, t0 + 2.0 * beat, (1.8 if held else 0.8) * beat, _hz(root + 7), 0.17, "tuba")
 
+		# Horns: "pah" on 2 and 4, or the chord held through the bar.
 		var voicing: Array = chord["voicing"]
-		if arrangement["comp"] == "pad":
-			for note: int in voicing:
-				_organ(buf, t0, 4.0 * beat, _hz(note), 0.03, 0.25, PAD_STOPS)
-		else:
-			for b: float in [1.0, 3.0]:
-				for note: int in voicing:
-					_organ(buf, t0 + b * beat, 0.4 * beat, _hz(note), 0.045, 0.01, STAB_STOPS)
+		for note: int in voicing:
+			if held:
+				_brass(buf, t0, 3.9 * beat, _hz(note), 0.035, "horn")
+			else:
+				for b: float in [1.0, 3.0]:
+					_brass(buf, t0 + b * beat, 0.45 * beat, _hz(note), 0.05, "horn")
 
 		if drums:
-			# Brushes: kick and a swish on 1 and 3, a slap on 2 and 4, and the
-			# ride playing "ding, ding-a ding, ding-a".
+			# Bass drum on 1 and 3, snare on 2 and 4 with a pickup on the last
+			# eighth of every other bar, a roll in the last bar back into the
+			# top, and a cymbal at the start of each half.
 			for b in 4:
 				var tb := t0 + b * beat
 				if b % 2 == 0:
-					_mix(buf, tb, kick, 0.28)
-					_mix(buf, tb, swish, 0.035)
-					_mix(buf, tb, rides[0], 0.035)
+					_mix(buf, tb, kick, 0.3)
 				else:
-					_mix(buf, tb, slaps[bar % 2], 0.16)
-					_mix(buf, tb, rides[1], 0.05)
-					_mix(buf, tb + _swing * beat, rides[0], 0.03)
+					_mix(buf, tb, snares[0 if b == 1 else 1], 0.2)
+			if bar % 2 == 1:
+				_mix(buf, t0 + (3.0 + _bounce) * beat, snares[1], 0.1)
+			if bar % 8 == 0:
+				_mix(buf, t0, crash, 0.09)
+			if bar == bars - 1:
+				for k in 8:
+					_mix(buf, t0 + (2.0 + k * 0.25) * beat, snares[k % 2], 0.06 + 0.012 * k)
 
 	var lead: String = arrangement["lead"]
 	var lead_vol: float = arrangement["lead_vol"]
+	var shift := 12 * int(arrangement["octave"])
 	for m: Array in MELODY:
-		var start := _swung(float(m[0]))
-		var length := (_swung(float(m[0]) + float(m[2])) - start) * beat * 0.9
-		if lead == "calliope":
-			_calliope(buf, start * beat, length, _hz(m[1]), lead_vol, rng)
-		else:
-			_organ(buf, start * beat, length, _hz(m[1]), lead_vol, 0.01, LEAD_STOPS)
+		var start := _bounced(float(m[0]))
+		var length := (_bounced(float(m[0]) + float(m[2])) - start) * beat * 0.88
+		_brass(buf, start * beat, length, _hz(int(m[1]) + shift), lead_vol, lead)
+		if arrangement["glock"]:
+			_glock(buf, start * beat, _hz(int(m[1]) + 12 + shift), 0.05)
 
 	return _to_wav(buf)
 
@@ -211,11 +220,11 @@ func _hz(midi: int) -> float:
 	return 440.0 * pow(2.0, (midi + _transpose - 69) / 12.0)
 
 
-## Moves an off-beat eighth (x.5) to where the swing puts it.
-func _swung(beat: float) -> float:
+## Moves an off-beat eighth (x.5) to where the bounce puts it.
+func _bounced(beat: float) -> float:
 	var whole := floorf(beat)
 	if absf(beat - whole - 0.5) < 0.001:
-		return whole + _swing
+		return whole + _bounce
 	return beat
 
 
@@ -242,53 +251,78 @@ func _to_wav(buf: PackedFloat32Array) -> AudioStreamWAV:
 
 # Each voice adds into the buffer, wrapping at the end so the loop is seamless.
 
-func _calliope(buf: PackedFloat32Array, start: float, length: float, freq: float, vol: float, rng: RandomNumberGenerator) -> void:
-	# Two steam whistles a touch out of tune with each other, plus a little
-	# breath. Kept close in tune with a light vibrato: wider, it wobbled.
-	var n := buf.size()
-	var s0 := int(start * RATE)
-	var total := length + 0.06
-	var w := TAU * freq / RATE
-	var h2 := 0.3 if freq * 2.0 < NYQUIST else 0.0
-	var ph := 0.0
-	var ph2 := 0.0
-	var breath := 0.0
-	for i in int(total * RATE):
-		var t := float(i) / RATE
-		var e := minf(t / 0.03, 1.0) * clampf((total - t) / 0.06, 0.0, 1.0)
-		var vib := 1.0 + 0.003 * sin(TAU * 5.5 * t)
-		ph += w * vib
-		ph2 += w * 1.0025 * vib
-		breath = lerpf(breath, rng.randf_range(-1.0, 1.0), 0.4)
-		buf[(s0 + i) % n] += (sin(ph) + h2 * sin(2.0 * ph) + 0.45 * sin(ph2) + 0.04 * breath) * e * vol
+## One cycle of a brass tone at each of BRIGHT_STEPS brightnesses. Brighter
+## tables keep more of the upper harmonics, the way a brass note opens up
+## as it's blown harder. Each table holds one extra sample so a lookup can
+## interpolate without wrapping.
+func _brass_tables(harmonics: int) -> Array:
+	var tables := []
+	for s in BRIGHT_STEPS:
+		var rolloff := lerpf(0.12, 0.85, float(s) / (BRIGHT_STEPS - 1))
+		var table := PackedFloat32Array()
+		table.resize(TABLE_SIZE + 1)
+		var peak := 0.0
+		for j in TABLE_SIZE + 1:
+			var ph := TAU * j / TABLE_SIZE
+			var v := 0.0
+			for k in range(1, harmonics + 1):
+				v += sin(k * ph) * pow(rolloff, k - 1)
+			table[j] = v
+			peak = maxf(peak, absf(v))
+		for j in TABLE_SIZE + 1:
+			table[j] /= peak
+		tables.append(table)
+	return tables
 
 
-func _organ(buf: PackedFloat32Array, start: float, length: float, freq: float, vol: float, attack: float, stops: Array) -> void:
+func _brass(buf: PackedFloat32Array, start: float, length: float, freq: float, vol: float, instrument: String) -> void:
+	var spec: Dictionary = BRASS[instrument]
+	var tables: Array = _tables[instrument]
+	var bright: float = spec["bright"]
+	var attack: float = spec["attack"]
 	var n := buf.size()
 	var s0 := int(start * RATE)
 	var total := length + 0.05
-	var w := TAU * freq / RATE
-	var a2: float = stops[1] if freq * 2.0 < NYQUIST else 0.0
-	var a3: float = stops[2] if freq * 3.0 < NYQUIST else 0.0
-	var a4: float = stops[3] if freq * 4.0 < NYQUIST else 0.0
+	var step := freq / RATE
+	var phase := 0.0
 	for i in int(total * RATE):
 		var t := float(i) / RATE
-		var e := clampf(t / attack, 0.0, 1.0) * clampf((total - t) / 0.05, 0.0, 1.0)
-		var tremolo := 1.0 + 0.05 * sin(TAU * 5.5 * t)
-		var ph := w * i
-		buf[(s0 + i) % n] += (sin(ph) + a2 * sin(2.0 * ph) + a3 * sin(3.0 * ph) + a4 * sin(4.0 * ph)) * e * tremolo * vol
+		var e := minf(t / attack, 1.0) * clampf((total - t) / 0.05, 0.0, 1.0)
+		# A small push at the front of the note, then the held tone, with a
+		# gentle vibrato coming in on long notes.
+		var amp := e * (0.85 + 0.15 * exp(-t * 10.0))
+		var b := bright * minf(t / (attack * 2.0), 1.0) * (0.75 + 0.25 * e)
+		var vib := 1.0 + 0.004 * sin(TAU * 5.0 * t) * clampf((t - 0.2) * 4.0, 0.0, 1.0)
+		phase = fmod(phase + step * vib, 1.0)
+		var pos := phase * TABLE_SIZE
+		var idx := int(pos)
+		var frac := pos - idx
+		var level := b * (BRIGHT_STEPS - 1)
+		var lo := mini(int(level), BRIGHT_STEPS - 2)
+		var mix := level - lo
+		var a: PackedFloat32Array = tables[lo]
+		var c: PackedFloat32Array = tables[lo + 1]
+		var dull := lerpf(a[idx], a[idx + 1], frac)
+		var shine := lerpf(c[idx], c[idx + 1], frac)
+		buf[(s0 + i) % n] += lerpf(dull, shine, mix) * amp * vol
 
 
-func _bass(buf: PackedFloat32Array, start: float, length: float, freq: float, vol: float) -> void:
-	# Plucked upright bass.
+func _glock(buf: PackedFloat32Array, start: float, freq: float, vol: float) -> void:
+	# A struck bar: the fundamental and two inharmonic partials that die away
+	# faster, with a hard attack.
 	var n := buf.size()
 	var s0 := int(start * RATE)
-	var w := TAU * freq / RATE
-	for i in int(length * RATE):
+	var p2 := 2.76 if freq * 2.76 < NYQUIST else 0.0
+	var p3 := 5.4 if freq * 5.4 < NYQUIST else 0.0
+	for i in int(0.6 * RATE):
 		var t := float(i) / RATE
-		var e := minf(t / 0.004, 1.0) * exp(-t * 3.5) * clampf((length - t) / 0.03, 0.0, 1.0)
-		var ph := w * i
-		buf[(s0 + i) % n] += (sin(ph) + 0.35 * sin(2.0 * ph) + 0.12 * sin(3.0 * ph)) * e * vol
+		var e := minf(t / 0.002, 1.0)
+		var v := sin(TAU * freq * t) * exp(-t * 6.0)
+		if p2 > 0.0:
+			v += 0.4 * sin(TAU * freq * p2 * t) * exp(-t * 14.0)
+		if p3 > 0.0:
+			v += 0.2 * sin(TAU * freq * p3 * t) * exp(-t * 30.0)
+		buf[(s0 + i) % n] += v * e * vol
 
 
 func _mix(buf: PackedFloat32Array, start: float, hit: PackedFloat32Array, vol: float) -> void:
@@ -301,53 +335,45 @@ func _mix(buf: PackedFloat32Array, start: float, hit: PackedFloat32Array, vol: f
 # Drum hits are rendered once per track and mixed in wherever they fall.
 
 func _kick_hit() -> PackedFloat32Array:
+	# A marching bass drum: a low thud that drops in pitch.
 	var s := PackedFloat32Array()
-	s.resize(int(0.2 * RATE))
+	s.resize(int(0.3 * RATE))
 	var phase := 0.0
 	for i in s.size():
 		var t := float(i) / RATE
-		phase += TAU * (50.0 + 70.0 * exp(-t * 30.0)) / RATE
-		s[i] = sin(phase) * exp(-t * 16.0)
+		phase += TAU * (55.0 + 60.0 * exp(-t * 25.0)) / RATE
+		s[i] = sin(phase) * exp(-t * 11.0)
 	return s
 
 
-func _slap_hit(rng: RandomNumberGenerator) -> PackedFloat32Array:
-	# A brush hitting the snare: band-limited noise that dies quickly.
+func _snare_hit(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	# A crisp snare: the drum's body as a short tone, and the wires as bright
+	# noise that rings on a little longer.
 	var s := PackedFloat32Array()
-	s.resize(int(0.2 * RATE))
+	s.resize(int(0.25 * RATE))
 	var fast := 0.0
 	var slow := 0.0
 	for i in s.size():
 		var t := float(i) / RATE
 		var x := rng.randf_range(-1.0, 1.0)
-		fast = lerpf(fast, x, 0.5)
-		slow = lerpf(slow, x, 0.08)
-		s[i] = (fast - slow) * exp(-t * 20.0)
+		fast = lerpf(fast, x, 0.6)
+		slow = lerpf(slow, x, 0.1)
+		var body := sin(TAU * 190.0 * t) * exp(-t * 35.0)
+		s[i] = 0.5 * body + (fast - slow) * exp(-t * 16.0)
 	return s
 
 
-func _swish_hit(rng: RandomNumberGenerator, length: float) -> PackedFloat32Array:
-	# A brush swept round the snare head.
+func _crash_hit(rng: RandomNumberGenerator) -> PackedFloat32Array:
+	# Clash cymbals: a burst of bright noise over clashing partials, ringing
+	# out for over a second.
 	var s := PackedFloat32Array()
-	s.resize(int(length * RATE))
-	var y := 0.0
-	for i in s.size():
-		var t := float(i) / RATE
-		y = lerpf(y, rng.randf_range(-1.0, 1.0), 0.35)
-		s[i] = y * sin(PI * t / length)
-	return s
-
-
-func _ride_hit(rng: RandomNumberGenerator) -> PackedFloat32Array:
-	# Ride cymbal: hiss over a ring of clashing, ring-modulated partials.
-	var s := PackedFloat32Array()
-	s.resize(int(0.5 * RATE))
+	s.resize(int(1.4 * RATE))
 	var prev := 0.0
 	for i in s.size():
 		var t := float(i) / RATE
 		var x := rng.randf_range(-1.0, 1.0)
 		var hiss := x - prev
 		prev = x
-		var ring := sin(TAU * 3100.0 * t) * sin(TAU * 4770.0 * t) + 0.6 * sin(TAU * 5230.0 * t) * sin(TAU * 1390.0 * t)
-		s[i] = (ring * 0.35 + hiss * 0.5) * (exp(-t * 6.0) * 0.7 + exp(-t * 50.0) * 0.3)
+		var ring := sin(TAU * 3300.0 * t) * sin(TAU * 4570.0 * t) + 0.6 * sin(TAU * 5830.0 * t) * sin(TAU * 1210.0 * t)
+		s[i] = (ring * 0.25 + hiss * 0.6) * (exp(-t * 3.0) * 0.7 + exp(-t * 30.0) * 0.3)
 	return s

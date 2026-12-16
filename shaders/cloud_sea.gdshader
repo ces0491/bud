@@ -1,14 +1,13 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
-// The storm far below the islands: rolling banks of dark cloud drifting with
-// the wind, lit along their crests by the dusk sky, with now and then a soft
-// glow of lightning swelling and fading deep inside. The detail evens out
-// with distance, where it would only crawl, and the fog takes it from there.
+// The cloud sea far below the islands: rolling banks of white cloud drifting
+// with the wind, sunlit along their crests, with soft blue shade in the
+// hollows. The detail evens out with distance, where it would only crawl,
+// and the fog takes it from there.
 
-uniform vec4 deep : source_color = vec4(0.09, 0.08, 0.17, 1.0);
-uniform vec4 crest : source_color = vec4(0.34, 0.3, 0.5, 1.0);
-uniform vec4 glow : source_color = vec4(1.0, 0.55, 0.4, 1.0);
-uniform vec4 flash : source_color = vec4(0.65, 0.75, 1.0, 1.0);
+uniform vec4 deep : source_color = vec4(0.6, 0.7, 0.87, 1.0);
+uniform vec4 crest : source_color = vec4(0.97, 0.97, 0.95, 1.0);
+uniform vec4 glow : source_color = vec4(1.0, 0.93, 0.78, 1.0);
 uniform float scale = 0.035;
 uniform vec2 wind = vec2(0.012, 0.004);
 
@@ -47,21 +46,9 @@ void fragment() {
 	float c = clouds(p + warp * 1.4);
 	float height = smoothstep(0.3, 0.85, c);
 	vec3 col = mix(deep.rgb, crest.rgb, height);
-	// Crests catch the sunset more toward the horizon.
+	// Crests catch the sun more toward the horizon.
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	col += glow.rgb * smoothstep(0.6, 0.95, height) * (0.12 + fresnel * 0.5);
-	// Lightning: every few seconds a quarter of the 50 m cells may glow, as
-	// a round patch that swells in a quarter second and fades over one. It
-	// stays inside its cell, so no square edges show.
-	vec2 cell = floor(wp.xz * 0.02);
-	vec2 local = fract(wp.xz * 0.02) - 0.5;
-	vec2 centre = (vec2(hash(cell + 3.7), hash(cell + 8.1)) - 0.5) * 0.24;
-	float spot = 1.0 - smoothstep(0.05, 0.36, length(local - centre));
-	float t = TIME * 0.12 + hash(cell) * 50.0;
-	float phase = fract(t);
-	float swell = smoothstep(0.0, 0.03, phase) * (1.0 - smoothstep(0.03, 0.15, phase));
-	float chosen = step(0.75, hash(cell + floor(t)));
-	col += flash.rgb * swell * chosen * spot * (1.0 - height) * 0.35;
+	col = mix(col, glow.rgb, smoothstep(0.6, 0.95, height) * (0.1 + fresnel * 0.3));
 	// Far off, settle to the banks' average tone.
 	float far = smoothstep(120.0, 500.0, length(wp - CAMERA_POSITION_WORLD));
 	col = mix(col, mix(deep.rgb, crest.rgb, 0.4), far);

@@ -11,6 +11,8 @@ extends Node3D
 ## player under a beam or roof, or higher, to look over a wall behind them.
 ## If no angle is clear, as in a tunnel, the spring arm pulls it in instead.
 ## Once the chosen angle is clear again, it eases back.
+##
+## shake() jolts the view for a punch or a slam landing.
 
 @export var target: Node3D
 @export var distance := 7.5
@@ -37,6 +39,10 @@ const CLEAR_HOLD := 0.3
 const CLEAR_ROOM := 0.97
 ## How many angles it tries each way.
 const SEARCH_STEPS := 12
+## A full shake moves the view this far (metres) and dies away in 1/decay
+## seconds.
+const SHAKE_SIZE := 0.12
+const SHAKE_DECAY := 4.0
 
 var yaw := 0.0
 var pitch := 0.0
@@ -51,6 +57,8 @@ var _auto_target := 0.0
 var _clear_for := 0.0
 var _search_wait := 0.0
 var _probe: SphereShape3D
+var _shake := 0.0
+var _shake_time := 0.0
 
 
 func _ready() -> void:
@@ -82,6 +90,18 @@ func snap_to_target() -> void:
 	global_position = _focus
 	_auto = 0.0
 	_auto_target = 0.0
+
+
+## Jolts the view; `amount` runs from 0 (nothing) to 1 (a full shake).
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, clampf(amount, 0.0, 1.0))
+
+
+## Shakes the view if the camera showing `from` hangs off a CameraRig.
+static func shake_view(from: Node, amount: float) -> void:
+	var cam := from.get_viewport().get_camera_3d()
+	if cam != null and cam.get_parent() is CameraRig:
+		(cam.get_parent() as CameraRig).shake(amount)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -123,6 +143,18 @@ func _process(delta: float) -> void:
 	else:
 		_length = lerpf(_length, room, 1.0 - exp(-pull_out_speed * delta))
 	camera.position = Vector3(0, 0, _length)
+
+	# Shake as the sum of two sines on each axis, so it judders without
+	# repeating, and fades with the square of what's left.
+	if _shake > 0.0:
+		_shake_time += delta
+		_shake = maxf(_shake - SHAKE_DECAY * delta, 0.0)
+		var size := _shake * _shake * SHAKE_SIZE
+		camera.h_offset = size * (sin(_shake_time * 71.0) + 0.5 * sin(_shake_time * 113.0))
+		camera.v_offset = size * (sin(_shake_time * 83.0 + 1.3) + 0.5 * sin(_shake_time * 127.0))
+	else:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 
 
 func _physics_process(delta: float) -> void:

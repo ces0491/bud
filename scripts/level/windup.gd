@@ -1,10 +1,12 @@
 @tool
 class_name Windup
 extends Node3D
-## One of the Barker's wind-up minions: a tin toy in his image (drum body,
-## top hat, moustache) with a brass key turning in its back. It marches to
-## `patrol` (a local offset) and back, pausing at each end, and knocks away
-## the character you control if they touch (see PlayableCharacter.take_hit()).
+## One of the Barker's wind-up minions: an iron clockwork bruiser in his
+## image (top hat, moustache) with glowing eyes, a chattering toothed jaw and
+## a brass key turning in its back. It stomps to `patrol` (a local offset) and
+## back, hunched forward with its claws up, snapping its jaw at each end, and
+## knocks away the character you control if they touch (see
+## PlayableCharacter.take_hit()).
 ## Raff's punch or slam scraps it for good. Bud's scan jams it for
 ## `jam_time` seconds, when it stands still and can't hurt anyone. The node's
 ## origin is the start of its beat, on the floor.
@@ -15,6 +17,11 @@ signal scrapped
 @export var speed := 2.0
 @export var pause := 0.7
 @export var jam_time := 3.5
+
+## The body's dark iron, the eyes' glow, and how far it hunches forward.
+const IRON := Color(0.27, 0.28, 0.34)
+const EYE := Color(1.0, 0.32, 0.12)
+const HUNCH := 0.24
 
 ## For Raff's punch and slam (see the "punchable" group in raff.gd).
 var punch_radius := 1.1
@@ -32,6 +39,9 @@ var _spark_timer := 0.0
 
 var _body: Node3D
 var _hips: Node3D
+var _torso: Node3D
+var _jaw: Node3D
+var _eye_mat: StandardMaterial3D
 var _legs: Array[Node3D] = []
 var _arms: Array[Node3D] = []
 var _key: Node3D
@@ -110,8 +120,9 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if jammed_left > 0.0:
 		jammed_left -= delta
-		# Stuck: rocking on the spot, key still, the odd spark.
+		# Stuck: rocking on the spot, jaw hanging, key still, the odd spark.
 		_body.rotation.z = sin(_time * 18.0) * 0.08
+		_jaw.rotation.x = 0.35
 		_spark_timer -= delta
 		if _spark_timer <= 0.0:
 			_spark_timer = 0.4
@@ -144,15 +155,21 @@ func _march(delta: float) -> void:
 		position = _start + _offset * _along
 	_body.rotation.y = _yaw
 	_body.rotation.z = 0.0
-	# A clockwork waddle: legs stiff and quick, a rock side to side.
+	# A clockwork stomp: legs stiff and quick, a rock side to side, claws
+	# pumping, the jaw chattering. Stopped at the end of its beat, it snaps
+	# its jaw slowly and the eyes flare with each bite.
 	var step := _time * 9.0
 	var swing := 0.5 if walking else 0.0
 	_legs[0].rotation.x = sin(step) * swing
 	_legs[1].rotation.x = -sin(step) * swing
-	_arms[0].rotation.x = -sin(step) * swing * 0.8
-	_arms[1].rotation.x = sin(step) * swing * 0.8
-	_hips.rotation.z = sin(step) * (0.06 if walking else 0.0)
-	_hips.position.y = absf(sin(step)) * (0.04 if walking else 0.0)
+	_arms[0].rotation.x = -1.15 - sin(step) * swing * 0.6
+	_arms[1].rotation.x = -1.15 + sin(step) * swing * 0.6
+	_hips.rotation.z = sin(step) * (0.07 if walking else 0.0)
+	_hips.position.y = absf(sin(step)) * (0.05 if walking else 0.0)
+	_torso.rotation.x = HUNCH + (absf(sin(step)) * 0.06 if walking else 0.0)
+	var bite := absf(sin(_time * (13.0 if walking else 5.0)))
+	_jaw.rotation.x = bite * (0.32 if walking else 0.5)
+	_eye_mat.albedo_color = EYE.lerp(Color(1.0, 0.75, 0.45), 0.0 if walking else bite * 0.6)
 	_key.rotation.z += delta * 4.0
 
 
@@ -166,91 +183,131 @@ func _show_jammed(jammed: bool) -> void:
 # --- Build ---------------------------------------------------------------------
 
 func _build() -> void:
-	var tin := Toon.make(Palette.CREAM, 0.0, 0.35, 0.7)
+	var iron := Toon.make(IRON, 0.0, 0.3, 0.55)
+	var dark := Toon.make(Palette.INK, 0.0, 0.2, 0.5)
 	var red := Toon.make(Palette.RED, 0.0, 0.3, 0.6)
-	var black := Toon.make(Palette.INK, 0.0, 0.2, 0.5)
 	var brass := Toon.world_metal(Palette.BRASS, 0.8)
-	var cheek := Toon.make(Color(0.95, 0.5, 0.5))
+	var tooth := Toon.make(Palette.CREAM, 0.0, 0.35, 0.6)
+	var gullet := Toon.make(Color(0.32, 0.05, 0.07))
+	_eye_mat = Toon.glow(EYE)
 
 	_body = Node3D.new()
 	add_child(_body)
 	_hips = Node3D.new()
 	_body.add_child(_hips)
 
+	# Stubby iron legs in heavy boots.
 	for side: float in [-1.0, 1.0]:
 		var leg := Node3D.new()
-		leg.position = Vector3(0.13 * side, 0.36, 0)
+		leg.position = Vector3(0.15 * side, 0.34, 0)
 		_hips.add_child(leg)
-		_part(leg, Toon.cylinder(0.06, 0.06, 0.3), tin, Vector3(0, -0.16, 0))
-		_part(leg, Toon.rounded_box(Vector3(0.13, 0.08, 0.2), 0.03), red, Vector3(0, -0.32, 0.03))
+		_part(leg, Toon.cylinder(0.07, 0.07, 0.26), iron, Vector3(0, -0.14, 0))
+		_part(leg, Toon.rounded_box(Vector3(0.17, 0.11, 0.26), 0.04), dark, Vector3(0, -0.29, 0.04))
 		_legs.append(leg)
 
-	# Drum body, with brass rims and a cream band.
-	_part(_hips, Toon.rounded_cylinder(0.3, 0.46, 0.05), red, Vector3(0, 0.6, 0))
-	_part(_hips, Toon.cylinder(0.31, 0.31, 0.1), tin, Vector3(0, 0.6, 0))
-	for y: float in [0.38, 0.82]:
+	# Everything above the legs hunches forward, as if about to charge.
+	_torso = Node3D.new()
+	_torso.position.y = 0.36
+	_torso.rotation.x = HUNCH
+	_hips.add_child(_torso)
+
+	# Iron drum body with a red band, brass rims and rivets.
+	_part(_torso, Toon.rounded_cylinder(0.32, 0.48, 0.06), iron, Vector3(0, 0.26, 0))
+	_part(_torso, Toon.cylinder(0.33, 0.33, 0.12), red, Vector3(0, 0.24, 0))
+	for y: float in [0.04, 0.48]:
 		var rim := MeshInstance3D.new()
 		var torus := TorusMesh.new()
-		torus.inner_radius = 0.28
-		torus.outer_radius = 0.34
+		torus.inner_radius = 0.3
+		torus.outer_radius = 0.36
 		rim.mesh = torus
 		rim.material_override = brass
 		rim.position.y = y
-		_hips.add_child(rim)
+		_torso.add_child(rim)
 		_parts.append(rim)
+	for k in 5:
+		var a := (k - 2) * 0.45
+		_part(_torso, Toon.sphere(0.025), brass, Vector3(sin(a) * 0.335, 0.24, cos(a) * 0.335))
 
+	# Arms raised forward, ending in iron mitts with two prongs each.
 	for side: float in [-1.0, 1.0]:
 		var arm := Node3D.new()
-		arm.position = Vector3(0.34 * side, 0.74, 0)
-		_hips.add_child(arm)
-		_part(arm, Toon.cylinder(0.045, 0.045, 0.32), tin, Vector3(0, -0.15, 0))
-		_part(arm, Toon.sphere(0.075), Toon.make(Palette.CREAM), Vector3(0, -0.33, 0))
+		arm.position = Vector3(0.38 * side, 0.4, 0.02)
+		_torso.add_child(arm)
+		_part(arm, Toon.cylinder(0.05, 0.05, 0.3), iron, Vector3(0, -0.15, 0))
+		_part(arm, Toon.rounded_box(Vector3(0.15, 0.13, 0.15), 0.04), dark, Vector3(0, -0.33, 0))
+		for prong: float in [-1.0, 1.0]:
+			var claw := PrismMesh.new()
+			claw.size = Vector3(0.05, 0.12, 0.05)
+			var c := _part(arm, claw, brass, Vector3(0.04 * prong, -0.44, 0.0))
+			c.rotation.z = PI
 		_arms.append(arm)
 
-	# Head: a tin ball with painted eyes, cheeks and the Barker's moustache.
+	# Head: a tin box sat low on the body, with a jaw that chatters.
 	var head := Node3D.new()
-	head.position = Vector3(0, 1.08, 0)
-	_hips.add_child(head)
-	_part(head, Toon.sphere(0.24), tin, Vector3.ZERO)
+	head.position = Vector3(0, 0.66, 0.02)
+	_torso.add_child(head)
+	_part(head, Toon.rounded_box(Vector3(0.52, 0.28, 0.44), 0.06), iron, Vector3(0, 0.1, 0))
+	# The inside of the mouth, seen when the jaw drops.
+	_part(head, Toon.box(Vector3(0.42, 0.12, 0.34)), gullet, Vector3(0, -0.06, 0.02))
+	for k in 5:
+		var fang := PrismMesh.new()
+		fang.size = Vector3(0.07, 0.09, 0.04)
+		var f := _part(head, fang, tooth, Vector3((k - 2) * 0.08, -0.07, 0.19))
+		f.rotation.z = PI
+	# Angry eyes: glowing slits sloping down to the middle, under a heavy
+	# iron brow.
 	for side: float in [-1.0, 1.0]:
-		var eye := _part(head, Toon.sphere(0.04), black, Vector3(0.085 * side, 0.04, 0.205))
-		eye.scale = Vector3(1.0, 1.4, 0.6)
+		var eye := _part(head, Toon.box(Vector3(0.13, 0.04, 0.02)), _eye_mat, Vector3(0.11 * side, 0.13, 0.222))
+		eye.rotation.z = 0.32 * side
 		_eyes.append(eye)
+		var brow := _part(head, Toon.box(Vector3(0.17, 0.05, 0.07)), dark, Vector3(0.11 * side, 0.19, 0.21))
+		brow.rotation.z = 0.45 * side
 		var cross := Node3D.new()
-		cross.position = Vector3(0.085 * side, 0.04, 0.215)
+		cross.position = Vector3(0.11 * side, 0.13, 0.228)
 		cross.visible = false
 		head.add_child(cross)
 		for turn: float in [0.785, -0.785]:
-			var bar := _part(cross, Toon.box(Vector3(0.11, 0.025, 0.02)), black, Vector3.ZERO)
+			var bar := _part(cross, Toon.box(Vector3(0.11, 0.025, 0.02)), dark, Vector3.ZERO)
 			bar.rotation.z = turn
 		_crosses.append(cross)
-		var c := _part(head, Toon.sphere(0.04), cheek, Vector3(0.15 * side, -0.05, 0.17))
-		c.scale = Vector3(1.0, 0.6, 0.4)
-		var tash := _part(head, Toon.capsule(0.03, 0.16), black, Vector3(0.06 * side, -0.07, 0.215))
-		tash.rotation.z = (PI / 2.0 - 0.35) * side
-	# Top hat with a red band.
-	_part(head, Toon.cylinder(0.3, 0.3, 0.03), black, Vector3(0, 0.2, 0))
-	_part(head, Toon.cylinder(0.17, 0.18, 0.3), black, Vector3(0, 0.36, 0))
-	_part(head, Toon.cylinder(0.182, 0.182, 0.06), red, Vector3(0, 0.26, 0))
+		# The Barker's handlebar moustache, over the teeth.
+		var tash := _part(head, Toon.capsule(0.032, 0.2), dark, Vector3(0.08 * side, 0.0, 0.23))
+		tash.rotation.z = (PI / 2.0 - 0.3) * side
+	# The jaw hinges at the back of the head.
+	_jaw = Node3D.new()
+	_jaw.position = Vector3(0, -0.04, -0.17)
+	head.add_child(_jaw)
+	_part(_jaw, Toon.rounded_box(Vector3(0.48, 0.11, 0.42), 0.04), iron, Vector3(0, -0.06, 0.18))
+	for k in 4:
+		var fang := PrismMesh.new()
+		fang.size = Vector3(0.07, 0.08, 0.04)
+		_part(_jaw, fang, tooth, Vector3((k - 1.5) * 0.09, 0.02, 0.33))
+	# The Barker's top hat, cocked forward over the eyes.
+	var hat := Node3D.new()
+	hat.position = Vector3(0.07, 0.26, -0.02)
+	hat.rotation = Vector3(0.2, 0, -0.22)
+	head.add_child(hat)
+	_part(hat, Toon.cylinder(0.25, 0.25, 0.03), dark, Vector3.ZERO)
+	_part(hat, Toon.cylinder(0.14, 0.15, 0.26), dark, Vector3(0, 0.14, 0))
+	_part(hat, Toon.cylinder(0.152, 0.152, 0.05), red, Vector3(0, 0.05, 0))
 
 	# The key in its back, turning about the shaft.
 	_key = Node3D.new()
-	_key.position = Vector3(0, 0.62, -0.36)
-	_hips.add_child(_key)
-	var shaft := _part(_key, Toon.cylinder(0.03, 0.03, 0.18), brass, Vector3(0, 0, -0.02))
+	_key.position = Vector3(0, 0.28, -0.38)
+	_torso.add_child(_key)
+	var shaft := _part(_key, Toon.cylinder(0.035, 0.035, 0.2), brass, Vector3(0, 0, -0.02))
 	shaft.rotation.x = PI / 2
 	for side: float in [-1.0, 1.0]:
 		var bow := MeshInstance3D.new()
 		var torus2 := TorusMesh.new()
-		torus2.inner_radius = 0.05
-		torus2.outer_radius = 0.1
+		torus2.inner_radius = 0.06
+		torus2.outer_radius = 0.12
 		bow.mesh = torus2
 		bow.material_override = brass
 		bow.rotation.x = PI / 2
-		bow.position = Vector3(0.1 * side, 0, -0.12)
+		bow.position = Vector3(0.12 * side, 0, -0.13)
 		_key.add_child(bow)
 		_parts.append(bow)
-	_key.rotation.y = 0.0
 
 
 func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:

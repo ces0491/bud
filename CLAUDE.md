@@ -9,7 +9,7 @@
 - The lobby (`title.tscn`), game and showcase scenes run without script errors on desktop under both renderers, and `dev/mechanics_test.tscn` passes its 95 checks. A scripted run through The Midway in the game scene, from the striker to the goal, passed on desktop with the hazards in.
 - Jeopardy and the lobby main menu are on main at a687336, waiting on Ces's review (see Jeopardy and the lobby below). The web build hasn't been re-exported with them.
 - Ces's first playtest notes (2026-12-16) are worked through and on main at 0c02004, waiting on Ces's review (see Playtest fixes below).
-- Ces's second round of notes (2026-12-16): the camera, the stepping stones and following are fixed, uncommitted and waiting on Ces's review. The theme, Raff's punch and the wind-ups are still open (see Second playtest below).
+- Ces's second round of notes (2026-12-16): the camera, the stepping stones and following are fixed and on main at 2878cdb, waiting on Ces's review. The sunny fair, the brass band, Raff's punch and the new wind-ups are built and not yet committed, waiting on Ces's review (see Second playtest below).
 - Known issue: closing a part card logs `ERROR: Condition "p_elem->_root" is true` (from `self_list.h`) twice as the game unpauses. The Engine Yard does it too at commit 5f710a9. A plain pause and unpause doesn't, and nor does a card shown without a pickup, so something the pickup leaves running is involved. Nothing visible goes wrong. Cause not found.
 - No CI. The one export preset is `Web`, for the Xogot Jam 5 entry (below); `SCOPE.md` rules out other exported builds. The target is playing it in Xogot on the iPad, and done is eight levels with The Big Top last.
 - Remote: public repo github.com/ces0491/bud (origin). Ces confirms before each commit and push.
@@ -18,11 +18,11 @@
 
 Ces found the game too young-looking and the characters generic, and approved a new direction on 2026-12-14:
 
-- **The Stormfair:** a travelling carnival riding a storm between sky islands, hoovering up anything shiny. Dusk palette (indigo and teal skies, brass, signal orange, carnival neon) with proper darks.
+- **The Stormfair:** a travelling carnival riding a storm between sky islands, hoovering up anything shiny. Dusk palette (indigo and teal skies, brass, signal orange, carnival neon) with proper darks. Since the second playtest it's a sunny afternoon instead, with the storm on the horizon.
 - **Raff** replaces the player-designed Boy as an authored hero: a 12-year-old scavenger who works alone, with a flight jacket, long orange scarf and a salvaged brass gauntlet (punch, a ground slam from The Midway, and throwing Bud later). Smirks by default.
 - **Bud** is the carnival's escaped "Amazing Mechanical Mutt": lunchbox body, TV-screen face, radar-dish ear, spring leg, cable tail. His scan replaced the sniff.
 - **The Barker**, the ringmaster, wants his star attraction back. Gears become Bud's missing parts, each restoring an ability; Raff's arc runs from working alone to relying on Bud.
-- Tone: carnival-and-scrap decor, chunkier font, drier copy with no exclamation marks, music with a swung beat and minor-key turns. The dusk look and the music are being replaced by a sunny fair and a brass band (see Second playtest).
+- Tone: carnival-and-scrap decor, chunkier font, drier copy with no exclamation marks, music with a swung beat and minor-key turns. The dusk look and the music were replaced by a sunny fair and a brass band after the second playtest.
 
 The order:
 
@@ -32,7 +32,7 @@ The order:
    - Scrap crates (Raff's punch), a high striker, paw plates for Bud only, an iron portcullis and a carnival drum as the bounce pad.
    - Title screen rebuilt as a carnival stage; UI restyled through `UiStyle` (dark cards with brass borders, condensed bold font).
    - Levels renamed and stories, tips and hints rewritten in the drier voice.
-   - Music rewritten as one swung A-minor tune in three arrangements; new sounds for scan, smash and bell. Ces found it eerie, so after the playtest it became a C-major ragtime tune (see Playtest fixes).
+   - Music rewritten as one swung A-minor tune in three arrangements; new sounds for scan, smash and bell. Ces found it eerie, so after the playtest it became a C-major ragtime tune, and after the second a brass band.
 3. Story and parts-as-upgrades. Ces approved the plan on 2026-12-15:
    - **Story:** the Barker stripped Bud for parts to run the rides. Bud jumps ship over Lantern Rock and loses his jets in the fall. Raff finds him and means to cash him in for the Barker's reward, which takes them both through the fair to the Big Top. Each part they take back shuts a ride down and gives Bud an ability back, and the Barker complains over Bud's screen. Raff throws Bud for the first time in The Big Wheel. In The Big Top the Barker offers the reward and Raff turns it down. Told in text only: level intro cards, Barker broadcasts, part cards, and an ending after The Big Top.
    - **Gears** stay as collectibles and star ratings (Bud's loose bits). Each level's part is a separate pickup.
@@ -50,10 +50,10 @@ Ces played the first three levels on desktop on 2026-12-16. What changed:
 - **Jumping:** a jump takes off at full run speed in the held direction (it used to start from rest and build up after takeoff), the air jump can turn, and air drag is low so a jump keeps its run. Ces couldn't jump diagonally with the arrow keys. Diagonals measured fine with scripted input. Confirmed on 2026-12-16: Ces's keyboard drops Space while Up and Left are held, though Up + Right + Space and W + A + Space get through. WASD is the workaround. Ces turned down Z as a second jump key because it sits too close to WASD to press comfortably.
 - **Following:** the character you control records a trail (`TrailPoint`: walk, jump and air jump points, stored relative to the body they were on so they ride lifts). The follower walks it, jumps where the leader jumped once `_can_reach()` says its own jump makes the landing, and waits at an edge while standing on, or waiting for, a moving body (`_moves()`). Before, 2 of the 10 follow runs in the new test courses fell. Now none of the 12 do, including a shuttle course.
 - **Depth:** a darker blob shadow, and a warm ring under the controlled character while it's in the air.
-- **Flicker:** the cloud sea's lightning flashed square 50 m cells for 2 or 3 frames. It's now a rare round glow that swells and fades. String lights and sign bulbs pulse smoothly instead of switching, and the camera eases back out after a wall instead of jumping. A 600-frame still capture of Lantern Rock showed no flashes left in the sea.
+- **Flicker:** the cloud sea's lightning flashed square 50 m cells for 2 or 3 frames, and the sunny fair dropped the lightning. String lights and sign bulbs pulse smoothly instead of switching, and the camera eases back out after a wall instead of jumping.
 - **Shine:** `Toon.make_surface` has no highlight now; grass and leaves showed hard white discs.
-- **Background:** `dusk_sky.gdshader` replaces each scene's procedural sky (glow round the sun, high streaks, two ranges of storm-cloud towers on the horizon). The cloud sea planes are 2000 m, fog fades to the sea's colour, and the Engine Yard's dark floor slab is gone, so the yard sits over the storm like the other levels, its smokestacks rising out of the clouds. Frame rates under Compatibility on desktop matched the previous commit within noise.
-- **Music:** a new tune in C major, ragtime-style, with an F minor and an A minor turn, and less wobble in the calliope and organ. WAVs of the four arrangements were rendered for Ces to judge.
+- **Background:** a sky shader replaces each scene's procedural sky (now `day_sky.gdshader`, see Second playtest). The cloud sea planes are 2000 m, fog fades to the sea's colour, and the Engine Yard's dark floor slab is gone, so the yard sits over the clouds like the other levels, its smokestacks rising out of them.
+- **Music:** a ragtime tune in C major. The second playtest replaced it with a brass band.
 - **Jeopardy and a main menu:** Ces asked where the jeopardy was and whether there was a main menu. Both were built next (below), and `SCOPE.md` gained a Done item for each.
 
 ## Second playtest
@@ -64,18 +64,20 @@ Ces played again on 2026-12-16, after the jeopardy and lobby commit. What change
 - **Stepping stones:** Lantern Rock's three stones are 3 m across instead of 2.4 m, and the middle one (and the gear over it) moved 1 m right, so both hops run along the 45° diagonals that W + A and W + D give. Replays with real key events land from the middle of each stone with Space pressed up to 0.33 s after the direction keys. Before, the second hop missed from 0.2 s.
 - **Following:** Bud stopped on Raff's takeoff spot whenever the landing was beyond his jump from there, as it is when Raff hops from the middle of a stone. He now walks on to the edge and jumps from there, unless the landing is too high for him. In a puppet run across the stones, Bud followed onto each stone and the drum plaza without falling.
 
-Still open, raised by Ces in the same session:
+Ces also found the Stormfair creepy, from the lighting to the music, Raff's punch weak, and the wind-ups friendly, like someone to stop and talk to. Built after that, not yet committed:
 
-- The Stormfair comes across as creepy, from the lighting to the music. Ces chose on 2026-12-16, from the options offered, a **sunny fair**: the Stormfair story and the eight levels stay, but on a bright afternoon (blue sky, white clouds, warm sun, light shadows, little fog), with the storm on the horizon instead of all round. The music becomes a **brass band**: brass, snare and tuba bass, major key, quicker. Turned down: a warm golden hour, and dropping the carnival.
-- Raff's punch looks weak.
-- The wind-up minions look friendly, like someone to stop and talk to, not like bad guys.
+- **Sunny fair:** Ces chose it from the options offered (turned down: a warm golden hour, and dropping the carnival). The story and the eight levels stay, on a bright afternoon. `scenes/sunny_day.tres` is the one Environment the levels and the lobby share, with `day_sky.gdshader` (blue gradient, sun disc, fair-weather clouds, and cloud towers on the horizon that turn grey toward the Stormfair, `storm_azimuth`). The cloud sea is white, the sun is high and warm with a cool fill, the toon shade and rim are lighter and warmer, rock is warm grey and grass a brighter green. The decor clouds lost their lightning and the Stormfair its searchlights. The Midway's iron fences are teal and cream. The lobby's menu wash is stronger and its text has a shadow, so it reads over the bright sky.
+- **Brass band:** Ces chose it from the options offered. One march-time tune in C major (I, IV, V7 with an A7 and D7 turnaround), played by wavetable brass that brightens as each note opens up: tuba on the beat, horns on the off-beats, bass drum, snare with pickups and a roll back to the top, and a cymbal at the top of each half. The menu has a flugelhorn lead over held chords and no drums; the levels have a cornet lead; the Engine Yard a trombone, a tone lower and faster; the Midway is in F, with the cornet an octave down and a glockenspiel doubling it. The cheer and fanfare sounds lost their minor third. The four arrangements took 0.45 to 1.15 s each to compose on the desktop, off the main thread as before. WAVs are rendered for Ces to judge.
+- **Punch:** a deeper wind-up, then Raff steps into the strike (`LUNGE_SPEED` for `LUNGE_TIME`, skipped in the air or when the step would take him off an edge) with his body uncoiling behind the fist and a glowing smear along it. A hit throws a comic-book star, a ring and sparks (`Fx.impact()`), stops the lunge dead, freezes the game for 0.07 s (`Fx.hit_stop()`) and shakes the camera (`CameraRig.shake_view()`), with a new thump-crack-clang sound. A swing at nothing gets the ring, sparks, a light shake and a quieter sound, without the star. The slam's landing shakes the camera too and freezes when it hits something.
+- **Web look:** under Compatibility, the renderer the web build uses, lit surfaces came out washed out and the plank decks too dark (see Gotchas). `toon.gdshader` now corrects both, and the level tour under Compatibility matches Mobile closely; the Engine Yard's back wall is still a little warmer there. The web build hasn't been re-exported with any of this.
+- **Wind-ups:** rebuilt as iron clockwork bruisers: dark iron body hunched forward, glowing orange eye slits under a heavy brow, a jaw of fangs that chatters as it marches and snaps slowly at each end of its beat, claws raised forward, the Barker's top hat cocked over the eyes and his moustache over the teeth. The collision shape and behaviour are unchanged.
 
 ## Jeopardy and the lobby
 
 Ces chose on 2026-12-16, from the options offered:
 
 - **Jeopardy:** hazards with checkpoint lanterns, gears knocked loose on a hit, and the Barker's wind-up minions. Health, lives and game over were left out. A hit knocks the character back and scatters up to three gears, which go back where they were found unless grabbed within five seconds. Raff's punch or slam scraps a wind-up and Bud's scan jams it.
-- **Main menu:** a cinematic lobby, the fairground at dusk with Raff and Bud on a stage, where each page has its own spot in the fair.
+- **Main menu:** a cinematic lobby, the fairground with Raff and Bud on a stage, where each page has its own spot in the fair.
 
 What the code doesn't make obvious:
 
@@ -183,4 +185,7 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 - A capture helper that awaits frames before saving has to be awaited itself. Called without `await`, the script carries on, the still shows a later state, and the last one never saves because `quit()` runs first.
 - Solid decor next to a wall (tents, lamp posts, signs) is a step up for Raff's double jump, which tops out at about 2.9 m. Keep it clear of walls he isn't meant to get over. Bud's full spring with hover goes higher and much further, so a ledge meant for Bud alone needs fences that run well past it, or a roof like the Midway's booth.
 - `Palette.SIGNAL` is the colour of primary buttons (`UiStyle.PRIMARY`), so a level card in that colour hides its Play button.
+- `Fx.hit_stop()` sets `Engine.time_scale` to 0.05 and puts it back after a timer that ignores the time scale. Anything that runs on scaled time (physics, tweens, ordinary timers, the camera's easing) all but stops meanwhile, which is the point; sound doesn't. Overlapping stops are counted, so the last to end restores the clock.
+- Under Compatibility, a custom `light()` gets a sun or fill `LIGHT_COLOR` π times what Mobile gives it (lamps match), and vertex and instance `COLOR` arrives converted to linear as if it were sRGB, where Mobile passes it through. Measured with 4.7.2 by sampling the same frames under both renderers. `toon.gdshader` corrects both under `#if CURRENT_RENDERER == RENDERER_COMPATIBILITY`; a new shader with its own `light()` or a use of `COLOR` needs the same. Compare a lighting change under both renderers, since the web build is what the jam judges play.
+- Godot treats clockwise triangles as front faces. A hand-built `ArrayMesh` wound the other way is culled and draws nothing, which is why `Fx`'s impact star turns culling off.
 - Quitting while a sound is playing (closing the window, or `--quit-after`) logs "2 ObjectDB instances were leaked at exit" for an `AudioStreamWAV` and its playback. It only happens at exit. The game has no quit path of its own that could release audio first.

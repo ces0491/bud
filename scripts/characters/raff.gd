@@ -32,6 +32,14 @@ const MOUTH := Color(0.22, 0.07, 0.08)
 const MODEL := preload("res://models/raff.glb")
 ## How far in front of Raff the punch lands, in metres.
 const PUNCH_REACH := 0.9
+## The punch's timing, in seconds from the button: the wind-up ends and the
+## strike starts, the fist lands, and the follow-through ends.
+const PUNCH_STRIKE := 0.15
+const PUNCH_LAND := 0.19
+const PUNCH_HOLD := 0.36
+## The step Raff lunges forward with as he strikes: speed (m/s) and time.
+const LUNGE_SPEED := 6.0
+const LUNGE_TIME := 0.08
 ## How long the slam hangs at the top before the drop, and how fast it drops.
 const SLAM_HOLD := 0.14
 const SLAM_SPEED := 24.0
@@ -87,9 +95,18 @@ var _fidget_time := 0.0
 var _fidget_timer := 3.5
 var _action_seen := ""
 var _punch_landed := false
+var _lunged := false
+var _lunge_left := 0.0
+var _last_knuckles := Vector3.ZERO
 
 
 func _physics_process(delta: float) -> void:
+	if _lunge_left > 0.0:
+		_lunge_left -= delta
+		var facing := get_facing_direction()
+		var push := facing * maxf(LUNGE_SPEED, Vector3(velocity.x, 0.0, velocity.z).dot(facing))
+		velocity.x = push.x
+		velocity.z = push.z
 	super(delta)
 	if player_controlled and not frozen and Input.is_action_just_pressed("ability"):
 		if can_slam() and not is_on_floor():
@@ -101,7 +118,7 @@ func _physics_process(delta: float) -> void:
 func signature() -> void:
 	if action == "signature":
 		return
-	play_action("signature", 0.75)
+	play_action("signature", 0.62)
 
 
 func can_slam() -> bool:
@@ -142,27 +159,73 @@ func _on_dive_landed() -> void:
 	Fx.dust(self, at, 18, true)
 	Fx.sparkle(self, at + Vector3.UP * 0.2, VENT_GLOW, 14)
 	Sfx.play("smash", 0.7, 0.0, 0.0)
-	Sfx.play("land", 0.6, 0.0, 0.0)
+	Sfx.play("punch", 0.75, 0.0, 0.0)
+	var hits := 0
 	for n: Node in get_tree().get_nodes_in_group("slammable"):
 		var target: Vector3 = n.call("slam_target")
 		if target.distance_to(at) <= float(n.get("slam_radius")):
 			n.call("slammed", self)
+			hits += 1
 	for n: Node in get_tree().get_nodes_in_group("punchable"):
 		var target: Vector3 = n.call("punch_target")
 		if target.distance_to(at + Vector3.UP * 0.5) <= SLAM_REACH:
 			n.call("punched", self)
+			hits += 1
+	if player_controlled:
+		CameraRig.shake_view(self, 0.8)
+	if hits > 0:
+		Fx.hit_stop(self, 0.06)
 
 
 ## Calls punched(self) on every node in the "punchable" group whose strike
-## point is within reach of the gauntlet. A punchable node has a
-## `punch_radius` property and `punch_target()` and `punched(by)` methods;
-## ScrapCrate and HighStriker are the two so far.
-func _hit_punchables() -> void:
+## point is within reach of the gauntlet, and returns how many it hit. A
+## punchable node has a `punch_radius` property and `punch_target()` and
+## `punched(by)` methods; ScrapCrate, HighStriker and Windup so far.
+func _hit_punchables() -> int:
 	var reach := global_position + get_facing_direction() * PUNCH_REACH + Vector3.UP * 0.8
+	var hits := 0
 	for n: Node in get_tree().get_nodes_in_group("punchable"):
 		var target: Vector3 = n.call("punch_target")
 		if target.distance_to(reach) <= float(n.get("punch_radius")):
 			n.call("punched", self)
+			hits += 1
+	return hits
+
+
+## Steps into the punch, unless Raff is in the air or the step would take
+## him off an edge.
+func _start_lunge() -> void:
+	if not is_on_floor():
+		return
+	var ahead := global_position + get_facing_direction() * (LUNGE_SPEED * LUNGE_TIME + 0.35) + Vector3.UP * 0.3
+	var query := PhysicsRayQueryParameters3D.create(ahead, ahead + Vector3.DOWN * 1.0, 1)
+	if get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+		return
+	_lunge_left = LUNGE_TIME
+
+
+## The fist lands. A hit stops the lunge dead, freezes the moment and shakes
+## the view; a swing at nothing still flashes and kicks up dust.
+func _land_punch() -> void:
+	var at := _knuckles.global_position
+	var facing := get_facing_direction()
+	var hits := _hit_punchables()
+	Fx.dust(self, global_position + facing * 0.3, 8, true)
+	if hits > 0:
+		_lunge_left = 0.0
+		velocity.x = 0.0
+		velocity.z = 0.0
+		Fx.impact(self, at, facing, VENT_GLOW, 1.25)
+		Fx.sparkle(self, at, VENT_GLOW, 14)
+		Fx.hit_stop(self, 0.07)
+		Sfx.play("punch", 1.0, 0.0)
+		if player_controlled:
+			CameraRig.shake_view(self, 0.6)
+	else:
+		Fx.impact(self, at, facing, VENT_GLOW, 0.75, false)
+		Sfx.play("punch", 1.35, -9.0)
+		if player_controlled:
+			CameraRig.shake_view(self, 0.25)
 
 
 # --- Build ---------------------------------------------------------------------
@@ -260,6 +323,7 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 	if action != _action_seen:
 		_action_seen = action
 		_punch_landed = false
+		_lunged = false
 		if action == "ko":
 			Sfx.play("land", 0.8)
 			Fx.dust(self, global_position, 10, true)
@@ -289,41 +353,54 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 		k = 1.0 - exp(-26.0 * delta)
 		var a := action_time
 		expr = "effort"
-		hip_l = Vector3(-0.45, 0, 0.12)
-		knee_l = Vector3(0.35, 0, 0)
-		hip_r = Vector3(0.35, 0, -0.12)
-		knee_r = Vector3(0.45, 0, 0)
-		if a < 0.22:
-			# Wind up.
-			var w := a / 0.22
-			twist = 0.65 * w
-			body_y = -0.06 * w
-			sh_r = Vector3(0.75 * w, 0, -0.35)
-			el_r = Vector3(-1.9 * w, 0, 0)
-			sh_l = Vector3(-0.7 * w, 0, 0.4)
-			el_l = Vector3(-1.3, 0, 0)
-			vent = 0.4 + 1.2 * w
-		elif a < 0.42:
-			# Strike.
-			twist = -0.55
-			lean = 0.25
-			body_y = -0.06
-			body_z = 0.12
-			sh_r = Vector3(-1.62, 0, -0.04)
-			el_r = Vector3(-0.05, 0, 0)
-			sh_l = Vector3(0.7, 0, 0.5)
-			el_l = Vector3(-1.4, 0, 0)
-			vent = 3.0
-			if not _punch_landed and a >= 0.27:
-				_punch_landed = true
-				_hit_punchables()
-				Fx.ring_pop(self, _knuckles.global_position, VENT_GLOW, 1.6)
-				Fx.sparkle(self, _knuckles.global_position, VENT_GLOW, 12)
-				Fx.dust(self, global_position, 6, true)
-				Sfx.play("land", 0.75)
+		if a < PUNCH_STRIKE:
+			# Wind up: crouch, coil the shoulders right round, gauntlet drawn
+			# back past the hip, the free hand out in front as a guard.
+			var w := a / PUNCH_STRIKE
+			twist = 0.95 * w
+			lean = -0.12 * w
+			body_y = -0.1 * w
+			hip_l = Vector3(-0.5, 0, 0.16)
+			knee_l = Vector3(0.5, 0, 0)
+			hip_r = Vector3(0.3, 0, -0.16)
+			knee_r = Vector3(0.6, 0, 0)
+			sh_r = Vector3(0.95 * w, 0, -0.45)
+			el_r = Vector3(-2.2 * w, 0, 0)
+			sh_l = Vector3(-1.0 * w, 0, 0.35)
+			el_l = Vector3(-1.5, 0, 0)
+			fist = 1.0 + 0.1 * w
+			vent = 0.4 + 1.8 * w
+		elif a < PUNCH_HOLD:
+			# Strike and follow-through: the body uncoils behind the fist,
+			# front knee bent, back leg driving, gauntlet at full stretch.
+			k = 1.0 - exp(-48.0 * delta)
+			twist = -0.75
+			lean = 0.38
+			body_y = -0.1
+			body_z = 0.22 if a < PUNCH_LAND + 0.06 else 0.16
+			hip_l = Vector3(-0.8, 0, 0.14)
+			knee_l = Vector3(0.65, 0, 0)
+			hip_r = Vector3(0.65, 0, -0.14)
+			knee_r = Vector3(0.12, 0, 0)
+			sh_r = Vector3(-1.66, 0, -0.02)
+			el_r = Vector3(-0.02, 0, 0)
+			sh_l = Vector3(0.9, 0, 0.55)
+			el_l = Vector3(-1.5, 0, 0)
+			fist = 1.25 if a < PUNCH_LAND + 0.08 else 1.1
+			vent = 3.5
+			scarf_lift = 0.9
+			if not _lunged:
+				_lunged = true
+				_start_lunge()
+				Sfx.play("swing", 1.0, -2.0)
+			if not _punch_landed:
+				Fx.smear(self, _last_knuckles, _knuckles.global_position, VENT_GLOW.lightened(0.35), 0.13)
+				if a >= PUNCH_LAND:
+					_punch_landed = true
+					_land_punch()
 		else:
 			expr = "smirk"
-			vent = 1.0
+			vent = 1.2
 	elif action == "slam":
 		k = 1.0 - exp(-22.0 * delta)
 		expr = "effort"
@@ -509,6 +586,7 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 				expr = "determined"
 
 	# Apply.
+	_last_knuckles = _knuckles.global_position
 	var kh := 1.0 - exp(-8.0 * delta)
 	_body.position.y = lerpf(_body.position.y, body_y, k)
 	_body.position.z = lerpf(_body.position.z, body_z, k)

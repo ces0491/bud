@@ -1,8 +1,8 @@
 @tool
 extends Node3D
 ## The Stormfair on the horizon: a striped big top, a Ferris wheel that
-## turns, two smaller tents and a pair of searchlights, all riding a dark
-## cloud bank. Built to be seen from far off, so it is large and simple.
+## turns and two smaller tents, all riding the grey storm cloud it travels
+## on. Built to be seen from far off, so it is large and simple.
 ## The node's origin is the centre of the cloud bank's top.
 
 @export var tent_radius := 14.0:
@@ -21,10 +21,8 @@ const TENT_SIDES := 24
 const WHEEL_CARS := 10
 
 var _wheel: Node3D
-var _beams: Array[Node3D] = []
 var _generated: Array[Node] = []
 var _pending := false
-var _time := 0.0
 
 
 func _ready() -> void:
@@ -34,14 +32,11 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if Engine.is_editor_hint():
 		return
-	_time += delta
 	if _wheel:
 		_wheel.rotation.z += wheel_speed * delta
 		for car in _wheel.get_children():
 			if car.has_meta("car"):
 				(car as Node3D).rotation.z = -_wheel.rotation.z
-	for i in _beams.size():
-		_beams[i].rotation.z = sin(_time * 0.25 + i * 2.1) * 0.5 + (0.35 if i == 0 else -0.35)
 
 
 func _queue_rebuild() -> void:
@@ -57,24 +52,21 @@ func _rebuild() -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	_generated.clear()
-	_beams.clear()
 	_build_cloud_bank()
 	_build_tent(Vector3.ZERO, tent_radius, true)
 	_build_tent(Vector3(-tent_radius * 1.55, -1.0, tent_radius * 0.3), tent_radius * 0.42, false)
 	_build_tent(Vector3(tent_radius * 1.1, -1.5, tent_radius * 0.9), tent_radius * 0.32, false)
 	_build_wheel(Vector3(tent_radius * 2.0, wheel_radius + 2.0, -tent_radius * 0.4))
-	for x: float in [-tent_radius * 0.9, tent_radius * 0.6]:
-		_build_beam(Vector3(x, 1.0, tent_radius * 0.8))
 
 
 func _build_cloud_bank() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
-	var dark := Toon.make(Color(0.16, 0.14, 0.25), 0.0, 0.3, 0.0)
-	dark.set_shader_parameter("rim_color", Color(1.0, 0.6, 0.45))
+	var dark := Toon.make(Color(0.5, 0.55, 0.67), 0.0, 0.3, 0.0)
+	dark.set_shader_parameter("rim_color", Color(1.0, 0.97, 0.9))
 	dark.set_shader_parameter("wrap", 0.7)
-	var mid := Toon.make(Color(0.3, 0.27, 0.42), 0.0, 0.35, 0.0)
-	mid.set_shader_parameter("rim_color", Color(1.0, 0.65, 0.5))
+	var mid := Toon.make(Color(0.86, 0.89, 0.96), 0.0, 0.35, 0.0)
+	mid.set_shader_parameter("rim_color", Color(1.0, 0.97, 0.9))
 	mid.set_shader_parameter("wrap", 0.7)
 	var width := tent_radius * 5.0
 	for i in 14:
@@ -166,28 +158,9 @@ func _build_wheel(centre: Vector3) -> void:
 	_wheel.add_child(mmi)
 
 
-## A searchlight: a faint cone of light swinging across the sky.
-func _build_beam(base: Vector3) -> void:
-	var pivot := Node3D.new()
-	pivot.position = base
-	add_child(pivot)
-	_generated.append(pivot)
-	var length := tent_radius * 6.0
-	var beam := MeshInstance3D.new()
-	beam.mesh = Toon.cylinder(tent_radius * 0.35, 0.3, length)
-	var mat := Toon.glow(Color(1.0, 0.92, 0.75), 0.035)
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam.material_override = mat
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.position.y = length * 0.5
-	pivot.add_child(beam)
-	_beams.append(pivot)
-
-
 func _striped() -> ShaderMaterial:
 	var m := Toon.make(Color.WHITE, 0.04, 0.3, 0.2)
-	m.set_shader_parameter("rim_color", Color(1.0, 0.7, 0.5))
+	m.set_shader_parameter("rim_color", Color(1.0, 0.95, 0.85))
 	return m
 
 

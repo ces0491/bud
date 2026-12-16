@@ -1,6 +1,6 @@
 extends Node3D
-## A few fireflies wandering around this point at dusk, each blinking on its
-## own slow rhythm.
+## A few fireflies wandering around this point, each blinking on its own slow
+## rhythm.
 
 @export var count := 4
 @export var radius := 3.0

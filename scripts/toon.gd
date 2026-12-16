@@ -5,12 +5,12 @@ extends RefCounted
 
 const SHADER := preload("res://shaders/toon.gdshader")
 ## Shadow colour for character materials, a little lighter than scenery so
-## the characters keep their shape against dark backgrounds.
-const CHARACTER_SHADE := Color(0.4, 0.42, 0.62)
-## Shadow colour for scenery: dusk-dark and cool.
-const SCENERY_SHADE := Color(0.3, 0.28, 0.48)
-## Rim light on scenery: the warm glow of a dusk sky.
-const SCENERY_RIM := Color(1.0, 0.72, 0.6)
+## the characters keep their shape against the scenery.
+const CHARACTER_SHADE := Color(0.62, 0.64, 0.8)
+## Shadow colour for scenery: a light, cool afternoon shade.
+const SCENERY_SHADE := Color(0.56, 0.6, 0.78)
+## Rim light on scenery: warm sunlight.
+const SCENERY_RIM := Color(1.0, 0.94, 0.82)
 
 
 ## Painted or polished material with a highlight, used for props.
