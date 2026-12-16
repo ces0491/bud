@@ -21,6 +21,25 @@ Godot regenerates the `.godot/` cache folder on first open. It is ignored by git
 
 The `[xogot]` section in `project.godot` belongs to the Xogot iPad editor. Desktop Godot ignores it.
 
+## Web build
+
+The `Web` preset in `export_presets.cfg` exports a single-threaded web build to `export/web/`. This is
+the build entered in [Xogot Jam 5](https://itch.io/jam/xogot-jam-5). It needs Godot's 4.7 web export
+templates. Git ignores the output, and `export/.gdignore` stops Godot importing it back into the
+project.
+
+```
+godot --headless --path . --export-release Web export/web/index.html
+python -m http.server 8060 --directory export/web
+```
+
+Then open http://localhost:8060. Being single-threaded, the build needs no special server headers.
+For itch.io, zip the contents of `export/web` with `index.html` at the top level.
+
+The web build differs from the editor in three ways. It renders with the Compatibility renderer
+(WebGL 2), because the web can't run the Mobile renderer. Sounds play through the browser's Web
+Audio. And browsers give Godot no system fonts, so the UI falls back to Godot's default font.
+
 ## Controls
 
 | Action | Keyboard | Gamepad | Touch |
@@ -71,6 +90,7 @@ scripts/
   main.gd                  Game scene logic (spawning, swapping, gears, finishing)
 models/
   raff.glb, bud.glb        Skinned character models, exported by the scripts in tools/blender
+export/                    Web build output, ignored by git and by Godot
 tools/                     Godot ignores this folder
   blender/modelkit.py      Shared shapes, skinning and export for the model scripts
   blender/raff.py, bud.py  Build each character's model in Blender

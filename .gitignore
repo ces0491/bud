@@ -6,7 +6,8 @@
 *.apk
 *.aab
 *.ipa
-/export/
+/export/*
+!/export/.gdignore
 
 # OS junk
 .DS_Store

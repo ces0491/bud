@@ -7,7 +7,7 @@
 - Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows. Steps 1 and 2 of the redesign are on main. Ces checked step 1 in Xogot; step 2 hasn't been run there yet. The first slice of step 3 is built and waiting on Ces's review (see below).
 - Two playable levels: Lantern Rock (id `sky`) and The Engine Yard (id `workshop`). `Levels.LIST` holds all eight; levels 3 to 8 have an empty `scene`, so they show as "Coming soon". Saved progress is keyed by id, so ids stay fixed when a level is renamed.
 - The title, game and showcase scenes run without script errors on desktop, and `dev/mechanics_test.tscn` passes its 25 checks.
-- No CI or export presets. `SCOPE.md` rules out exported builds: the target is playing it in Xogot on the iPad, and done is eight levels with The Big Top last.
+- No CI. The one export preset is `Web`, for the Xogot Jam 5 entry (below); `SCOPE.md` rules out other exported builds. The target is playing it in Xogot on the iPad, and done is eight levels with The Big Top last.
 - Remote: public repo github.com/ces0491/bud (origin). Ces confirms before each commit and push.
 
 ## Redesign
@@ -37,6 +37,17 @@ The order:
    - **Next:** The Midway, with the spring and Raff's ground slam.
 
 Both characters are modelled meshes: `tools/blender/raff.py` and `bud.py` build skinned models with the shared helpers in `modelkit.py`, `models/raff.glb` and `models/bud.glb` are the exports, and `ModelRig` lets `raff.gd` and `bud.gd` animate them through pivot nodes.
+
+## Xogot Jam 5
+
+Ces decided on 2026-12-16 to enter the game in [Xogot Jam 5](https://itch.io/jam/xogot-jam-5), and `SCOPE.md` was revised to allow its web build.
+
+- Submissions open 2026-12-18 14:00 and close 2027-01-04 07:59:59. The jam page gives no timezone, so go by its countdown. The theme is revealed when it opens.
+- Existing projects are allowed if the entry does something new with them and says what was new during the jam. The plan is to build no new levels before it opens, then build The Midway (spring and ground slam) around the theme.
+- The game has to be playable on itch.io as a web build. Ces uploads and submits it from Ces's own itch.io account.
+- The description has to say what was new during the jam, what Xogot and Godot were each used for, and the extent of AI use (most of the code, the model scripts and the copy, directed, reviewed and tested by Ces), and credit anything not made for the game.
+- Judging covers the theme, how much and how well Xogot was used, and how well the game was designed and tested for iPhone and iPad.
+- The web build was exported and run in desktop Chrome on 2026-12-16: the title, a level, swapping and scanning worked, at about 50 frames a second at 1920x988 with no console errors. It hasn't been tried in Safari on the iPad, whose WebGL 2 support Godot's docs warn about, and its sound hasn't been heard.
 
 ## Working across iPad and desktop
 
@@ -112,4 +123,6 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 - Plugged in, Bud is `anchored`: input and the follow AI are ignored, so he doesn't follow Raff and the "can't follow" hint doesn't show. Teleporting him to his partner or respawning him unplugs him first.
 - `PowerSocket.PLUG_HEIGHT` matches the height of Bud's plug with his tail held straight, which comes from `TAIL_ROOT` in `bud.py`. The mechanics test measures the gap, so moving the tail shows up there.
 - The desktop's `user://profile.cfg` is a pre-redesign save. On load, `PlayerProfile` grants the part of each finished level, so old saves don't leave Bud without abilities that later levels need.
+- Godot's `SystemFont` isn't implemented on the web, so the web build draws the UI in Godot's default font in place of the condensed one `UiStyle` asks for.
+- The web export writes PNGs into `export/web/`, which Godot imports as project files unless `export/.gdignore` is there.
 - Quitting while a sound is playing (closing the window, or `--quit-after`) logs "2 ObjectDB instances were leaked at exit" for an `AudioStreamWAV` and its playback. It only happens at exit. The game has no quit path of its own that could release audio first.
