@@ -36,6 +36,9 @@ func _run() -> void:
 	_ran(await _test_spring(), "spring")
 	_ran(await _test_carousel(), "carousel")
 	_ran(await _test_hidden_part(), "hidden part")
+	_ran(await _test_jump_takeoff(), "jump takeoff")
+	_ran(await _test_follow(), "follow")
+	_ran(await _test_follow_ferry(), "follow ferry")
 	for i in Levels.LIST.size():
 		if Levels.is_available(i):
 			var id := String(Levels.LIST[i]["id"])
@@ -466,6 +469,189 @@ func _test_hidden_part() -> bool:
 	await _wait(0.5)
 	_check(not early and not part.is_in_group("bud_parts"), "a part that drops in can't be taken until it has")
 	await _clear(stage)
+	return true
+
+
+## Pressing a direction and jump on the same frame carries the jump that way.
+func _test_jump_takeoff() -> bool:
+	var stage := _stage()
+	var raff := _puppet(RAFF_SCENE, stage, Vector3.ZERO, 0.0)
+	await _wait(0.4)
+	raff.puppet_move = Vector3.RIGHT
+	raff.puppet_jump_held = true
+	raff.puppet_jump()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var speed := Vector2(raff.velocity.x, raff.velocity.z).length()
+	_check(speed > raff.move_speed * 0.95, "a standing jump with a direction held leaves at full speed (%.1f m/s)" % speed)
+	await _clear(stage)
+	return true
+
+
+## Floors for a follow course: one static box per AABB, over empty space.
+func _course(boxes: Array[AABB]) -> Node3D:
+	var stage := Node3D.new()
+	add_child(stage)
+	for b in boxes:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = b.size
+		cs.shape = box
+		body.position = b.get_center()
+		body.add_child(cs)
+		stage.add_child(body)
+	return stage
+
+
+## Runs `leader` along `route` as a puppet, jumping when it reaches any
+## waypoint listed in `jump_at`, with `follower` on the follow AI. Returns
+## whether the follower fell (it respawns, so a dip below the floors is the
+## sign), how far behind it ended up once both had stopped, and whether the
+## leader reached the end without falling.
+func _run_course(leader: PlayableCharacter, follower: PlayableCharacter, route: Array[Vector3], jump_at: Array[int]) -> Dictionary:
+	follower.puppet = false
+	follower.set_player_controlled(false)
+	follower.partner = leader
+	leader.partner = follower
+	await _wait(0.3)
+	var lowest := follower.global_position.y
+	var leader_lowest := leader.global_position.y
+	var held := 0.0
+	var i := 0
+	var frames := 0
+	while i < route.size() and frames < 900:
+		await get_tree().physics_frame
+		frames += 1
+		lowest = minf(lowest, follower.global_position.y)
+		leader_lowest = minf(leader_lowest, leader.global_position.y)
+		held = maxf(held - 1.0 / Engine.physics_ticks_per_second, 0.0)
+		leader.puppet_jump_held = held > 0.0
+		var flat := route[i] - leader.global_position
+		flat.y = 0.0
+		var takeoff := jump_at.has(i)
+		if flat.length() < 0.3 and (leader.is_on_floor() or not takeoff):
+			if takeoff and i + 1 < route.size():
+				var on := route[i + 1] - leader.global_position
+				on.y = 0.0
+				leader.puppet_move = on.normalized()
+				leader.puppet_jump()
+				held = 0.32
+			i += 1
+			continue
+		# Brake into each waypoint the way a careful player would.
+		leader.puppet_move = flat.normalized() * clampf(flat.length() / 1.2, 0.3, 1.0)
+	leader.puppet_move = Vector3.ZERO
+	for frame in 300:
+		await get_tree().physics_frame
+		lowest = minf(lowest, follower.global_position.y)
+	var finish := route[route.size() - 1]
+	var arrived := leader_lowest > -1.0 and Vector2(leader.global_position.x - finish.x, leader.global_position.z - finish.z).length() < 0.5
+	return {"fell": lowest < -1.0, "behind": follower.global_position.distance_to(leader.global_position), "leader_ok": arrived}
+
+
+func _test_follow() -> bool:
+	# A 3 m gap between two floors.
+	var gap: Array[AABB] = [AABB(Vector3(-7, -1, -1.5), Vector3(7, 1, 3)), AABB(Vector3(3, -1, -1.5), Vector3(7, 1, 3))]
+	var gap_route: Array[Vector3] = [Vector3(-0.4, 0, 0), Vector3(6, 0, 0)]
+	# A walkway 1.2 m wide that turns a corner over the drop.
+	var corner: Array[AABB] = [AABB(Vector3(-3, -1, -0.6), Vector3(11.6, 1, 1.2)), AABB(Vector3(7.4, -1, -9), Vector3(1.2, 1, 9.6))]
+	var corner_route: Array[Vector3] = [Vector3(8, 0, 0), Vector3(8, 0, -8)]
+	# A 1 m step up.
+	var step: Array[AABB] = [AABB(Vector3(-7, -1, -1.5), Vector3(16, 1, 3)), AABB(Vector3(2, 0, -1.5), Vector3(7, 1, 3))]
+	var step_route: Array[Vector3] = [Vector3(1.2, 0, 0), Vector3(6, 1, 0)]
+	# Stepping stones 1.6 m across that zigzag, 1.5 to 2 m apart.
+	var stones: Array[AABB] = [AABB(Vector3(-7, -1, -1.5), Vector3(7.5, 1, 3)),
+			AABB(Vector3(2.4, -1, 0.2), Vector3(1.6, 1, 1.6)), AABB(Vector3(5.2, -1, -1.8), Vector3(1.6, 1, 1.6)),
+			AABB(Vector3(8.0, -1, 0.2), Vector3(1.6, 1, 1.6)), AABB(Vector3(11.0, -1, -1.5), Vector3(6, 1, 3))]
+	var stones_route: Array[Vector3] = [Vector3(0.2, 0, 0.5), Vector3(3.2, 0, 1.0), Vector3(3.4, 0, 0.6),
+			Vector3(6.0, 0, -1.0), Vector3(6.2, 0, -0.6), Vector3(8.8, 0, 1.0), Vector3(9.4, 0, 0.6), Vector3(14, 0, 0)]
+	var stone_jumps: Array[int] = [0, 2, 4, 6]
+	# A 1 m rise across a 2.5 m gap.
+	var rise: Array[AABB] = [AABB(Vector3(-7, -1, -1.5), Vector3(7, 1, 3)), AABB(Vector3(2.5, 0, -1.5), Vector3(7, 1, 3))]
+	var rise_route: Array[Vector3] = [Vector3(-0.3, 0, 0), Vector3(6, 1, 0)]
+	var none: Array[int] = []
+	var first: Array[int] = [0]
+	var courses := [
+		["the gap", gap, gap_route, first, Vector3(-3, 0, 0)],
+		["the corner", corner, corner_route, none, Vector3(-1, 0, 0)],
+		["the step", step, step_route, first, Vector3(-3, 0, 0)],
+		["the stepping stones", stones, stones_route, stone_jumps, Vector3(-3, 0, 0)],
+		["the rise", rise, rise_route, first, Vector3(-3, 0, 0)],
+	]
+	for course: Array in courses:
+		for leads_raff: bool in [true, false]:
+			var stage := _course(course[1])
+			var start: Vector3 = course[4]
+			var raff := _puppet(RAFF_SCENE, stage, start + (Vector3.ZERO if leads_raff else Vector3(-1.5, 0, 0)), PI * 0.5)
+			var bud := _puppet(BUD_SCENE, stage, start + (Vector3(-1.5, 0, 0) if leads_raff else Vector3.ZERO), PI * 0.5)
+			var leader: PlayableCharacter = raff if leads_raff else bud
+			var follower: PlayableCharacter = bud if leads_raff else raff
+			var result := await _run_course(leader, follower, course[2], course[3])
+			_check(result["leader_ok"], "%s runs %s as a puppet" % [leader.display_name, course[0]])
+			_check(not result["fell"] and float(result["behind"]) < 3.5, "%s follows %s over %s (fell: %s, %.1f m behind)" % [
+					follower.display_name, leader.display_name, course[0], result["fell"], result["behind"]])
+			await _clear(stage)
+	return true
+
+
+## A shuttle platform carries the leader over a 16 m gap no jump can cross.
+## The follower waits at the edge for it to come back, rides it over and
+## steps off, without falling or giving up and showing the "can't follow"
+## hint.
+func _test_follow_ferry() -> bool:
+	for leads_raff: bool in [true, false]:
+		var floors: Array[AABB] = [AABB(Vector3(-7, -1, -1.5), Vector3(7, 1, 3)), AABB(Vector3(16, -1, -1.5), Vector3(7, 1, 3))]
+		var stage := _course(floors)
+		var ferry := AnimatableBody3D.new()
+		ferry.set_script(MOVING_SCRIPT)
+		ferry.set("size", Vector3(3, 0.5, 3))
+		ferry.set("offset", Vector3(12.8, 0, 0))
+		ferry.set("period", 8.0)
+		ferry.set("dwell", 1.5)
+		ferry.position = Vector3(1.6, -0.25, 0)
+		stage.add_child(ferry)
+		var raff := _puppet(RAFF_SCENE, stage, Vector3(-3, 0, 0) if leads_raff else Vector3(-4.5, 0, 0), PI * 0.5)
+		var bud := _puppet(BUD_SCENE, stage, Vector3(-4.5, 0, 0) if leads_raff else Vector3(-3, 0, 0), PI * 0.5)
+		var leader: PlayableCharacter = raff if leads_raff else bud
+		var follower: PlayableCharacter = bud if leads_raff else raff
+		follower.puppet = false
+		follower.set_player_controlled(false)
+		follower.partner = leader
+		leader.partner = follower
+		await _wait(0.3)
+		var lowest := 0.0
+		var gave_up := false
+		var stage_of_trip := 0
+		var finish := Vector3(19, 0, 0)
+		for frame in 60 * 40:
+			await get_tree().physics_frame
+			lowest = minf(lowest, follower.global_position.y)
+			gave_up = gave_up or float(follower.get("_ai_wait")) > 0.0
+			var ferry_x := ferry.global_position.x
+			var goal := finish
+			match stage_of_trip:
+				0:
+					# To the edge, then on board once the shuttle is in.
+					goal = Vector3(-0.6, 0, 0)
+					if absf(leader.global_position.x - goal.x) < 0.3 and ferry_x < 1.7:
+						stage_of_trip = 1
+				1, 2:
+					goal = ferry.global_position
+					if stage_of_trip == 1 and absf(leader.global_position.x - ferry_x) < 0.4:
+						stage_of_trip = 2
+					if stage_of_trip == 2 and ferry_x > 14.3:
+						stage_of_trip = 3
+			var flat := goal - leader.global_position
+			flat.y = 0.0
+			leader.puppet_move = flat.normalized() * clampf(flat.length() / 1.2, 0.0, 1.0) if flat.length() > 0.2 else Vector3.ZERO
+			if stage_of_trip == 3 and follower.global_position.distance_to(leader.global_position) < 3.0 and follower.is_on_floor() and follower.global_position.x > 15.5:
+				break
+		var leader_over := leader.global_position.x > 16.0
+		var follower_over := follower.global_position.x > 15.5 and follower.is_on_floor()
+		_check(leader_over and follower_over and lowest > -1.0 and not gave_up, "%s follows %s onto a shuttle and over (leader over: %s, follower over: %s, fell: %s, gave up: %s)" % [
+				follower.display_name, leader.display_name, leader_over, follower_over, lowest <= -1.0, gave_up])
+		await _clear(stage)
 	return true
 
 

@@ -1,8 +1,8 @@
 @tool
 extends StaticBody3D
-## A painted carnival sign on two posts, edged with bulbs that chase. The
-## text faces +Z. The posts and board are solid. The node's origin is between
-## the feet of the posts.
+## A painted carnival sign on two posts, edged with bulbs that pulse in
+## turn. The text faces +Z. The posts and board are solid. The node's origin
+## is between the feet of the posts.
 
 @export var text := "THE STORMFAIR":
 	set(value):
@@ -39,9 +39,11 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or _bulbs.is_empty():
 		return
 	_time += delta
-	var lead := int(_time * 5.0) % 3
+	# A soft pulse that runs round the three sets of bulbs. Switching them
+	# hard on and off read as flicker.
 	for i in _bulbs.size():
-		_bulbs[i].albedo_color = Palette.BULB if i == lead else Palette.BULB.darkened(0.5)
+		var dim := 0.5 + 0.5 * sin(TAU * (_time * 0.6 - float(i) / 3.0))
+		_bulbs[i].albedo_color = Palette.BULB.darkened(0.4 * dim)
 
 
 func _queue_rebuild() -> void:
@@ -66,7 +68,7 @@ func _rebuild() -> void:
 	_add(Toon.rounded_box(Vector3(width, board_height, 0.1), 0.04), Toon.make_surface(board_color), Vector3(0, mid_y, 0))
 	_add(Toon.box(Vector3(width + 0.08, 0.07, 0.13)), brass, Vector3(0, mid_y + board_height * 0.5, 0))
 	_add(Toon.box(Vector3(width + 0.08, 0.07, 0.13)), brass, Vector3(0, mid_y - board_height * 0.5, 0))
-	# Three bulb materials, so a chase is three colour changes a frame.
+	# Three bulb materials, so the pulse is three colour changes a frame.
 	for i in 3:
 		_bulbs.append(Toon.glow(Palette.BULB))
 	var count := maxi(4, int(width / 0.3))

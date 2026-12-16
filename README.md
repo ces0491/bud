@@ -56,6 +56,10 @@ puts `fonts/OFL.txt` in the build alongside the font.
 | Camera | Q / E / R / F, right-mouse drag | Right stick | Drag on right side |
 | Pause | Escape | Start | II button |
 
+Hold a direction as you press Jump to take off that way at full speed; you can steer in the air
+too. Some keyboards can't read two arrow keys and Space at once, which loses diagonal jumps; WASD
+with Space avoids that.
+
 Input actions are registered in code in `scripts/autoload/game_input.gd` (not in the Project Settings
 Input Map). Touch buttons press the same actions.
 
@@ -104,7 +108,8 @@ tools/                     Godot ignores this folder
 shaders/
   toon.gdshader            Banded toon lighting with rim and specular, used for almost everything
   crt_screen.gdshader      Bud's pixel TV face: scanlines, static, rolling bar, glitch tearing
-  cloud_sea.gdshader       The storm-cloud sea below the islands, with lightning
+  cloud_sea.gdshader       The storm-cloud sea below the islands, with slow glows of lightning
+  dusk_sky.gdshader        The sky: dusk gradient, sun glow, high cloud and a ring of storm clouds
 ```
 
 ### Autoloads (in this order)
@@ -115,16 +120,19 @@ shaders/
 | `PlayerProfile` | Current level, per-level progress and the parts found. Saved to `user://profile.cfg` |
 | `Settings` | Music / SFX volume and audio buses. Saved to `user://settings.cfg`. Must load before `Sfx` and `Music` |
 | `Sfx` | Synthesised sound effects: `Sfx.play("jump")` |
-| `Music` | Synthesised background music (one swung minor-key tune in four arrangements), generated on a worker thread: `Music.play("level")` |
+| `Music` | Synthesised background music (one swung ragtime tune in C major, in four arrangements), generated on a worker thread: `Music.play("level")` |
 
 Save data lives in `user://`, so it is per device and not part of the repo.
 
 ## Key systems
 
 - **`PlayableCharacter`** (`scripts/characters/playable_character.gd`): shared movement (coyote time,
-  jump buffer, short hops, hover), follow AI for the partner you aren't controlling, blob shadow, dust
-  and sounds. If the partner can't follow, it **waits** (it never teleports past puzzles) and the HUD
-  hints you to swap and fetch it. `air_hold` and `dive_speed` drive a straight drop (Raff's slam) and
+  jump buffer, short hops, hover, takeoff in the held direction and air steering), follow AI for the
+  partner you aren't controlling, a blob shadow with a ring under the controlled character while it's
+  in the air, dust and sounds. The character you control leaves a trail of where it walked and
+  jumped, and the follower walks that trail and jumps where you jumped once its own jump can reach the
+  landing, waiting at the edge for a lift or shuttle to come back. If the partner can't follow, it
+  **waits** (it never teleports past puzzles) and the HUD hints you to swap and fetch it. `air_hold` and `dive_speed` drive a straight drop (Raff's slam) and
   call `_on_dive_landed()` when it lands. `Raff` and `Bud` build their looks in `_build_visual()` and
   animate in `_animate()`.
 - **Raff** can double-jump. His Ability is a gauntlet punch, which breaks scrap crates and rings high
@@ -164,8 +172,8 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   `victory()`, `knock_out()`) that `_animate()` reads from `action` and `action_time`.
   `expression_override` forces a face and `hold_still` stops idle fidgets. With `puppet` set, movement
   and jumps come from `puppet_move` and `puppet_jump()` instead of input or the follow AI.
-- **Look:** colours come from `Palette`. Use `Toon.make(color)`, `Toon.make_surface(color)` or
-  `Toon.world_metal(color)` for materials and `Toon.rounded_box()` / `Toon.rounded_cylinder()` for
+- **Look:** colours come from `Palette`. Use `Toon.make(color)`, `Toon.make_surface(color)` (matte,
+  for ground, rock, wood and leaves) or `Toon.world_metal(color)` for materials and `Toon.rounded_box()` / `Toon.rounded_cylinder()` for
   shapes. `Platform` builds level platforms in five finishes (turf, boards, stage, iron, painted) with
   collision, and rebuilds live in the editor (`@tool`).
 
@@ -184,7 +192,8 @@ godot --path . --fixed-fps 30 --resolution 1280x720 res://scenes/dev/showcase.ts
 ## Mechanics test and level tour
 
 `scenes/dev/mechanics_test.tscn` builds each level piece on a test floor, drives Raff and Bud as
-puppets and checks the outcome, then loads each level, counts its gears, checks on a fresh copy
+puppets and checks the outcome, runs each of them after the other over gaps, corners, steps,
+stepping stones and a shuttle to check the follower keeps up without falling, then loads each level, counts its gears, checks on a fresh copy
 that its switches, sockets and parts reach what they work (`targets`, and `stops` on parts), and
 checks that each part is in its level. It prints one
 line per check and exits with code 1 if any fail, including when a script error cuts a check

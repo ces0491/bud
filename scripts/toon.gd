@@ -24,10 +24,10 @@ static func make(color: Color, emission: float = 0.0, rim: float = 0.25, specula
 	return m
 
 
-## Matte material for large surfaces such as platforms, rock and wood.
+## Matte material for large surfaces such as platforms, rock, wood, grass
+## and leaves. No highlight: on turf and foliage it read as a wet shine.
 static func make_surface(color: Color) -> ShaderMaterial:
-	var m := make(color, 0.0, 0.12, 0.12)
-	m.set_shader_parameter("gloss", 18.0)
+	var m := make(color, 0.0, 0.12, 0.0)
 	m.set_shader_parameter("shade_tint", SCENERY_SHADE)
 	m.set_shader_parameter("rim_color", SCENERY_RIM)
 	return m

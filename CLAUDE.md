@@ -6,7 +6,8 @@
 
 - Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows. Steps 1 and 2 of the redesign and the first slice of step 3 are on main. Ces checked step 1 in Xogot; the work since hasn't been run there yet. The second slice of step 3, The Midway, is built and waiting on Ces's review (see below).
 - Three playable levels: Lantern Rock (id `sky`), The Engine Yard (id `workshop`) and The Midway (id `midway`). `Levels.LIST` holds all eight; levels 4 to 8 have an empty `scene`, so they show as "Coming soon". Saved progress is keyed by id, so ids stay fixed when a level is renamed.
-- The title, game and showcase scenes run without script errors on desktop, and `dev/mechanics_test.tscn` passes its 44 checks. A scripted run through The Midway in the game scene, from the striker to the goal, passed on desktop.
+- The title, game and showcase scenes run without script errors on desktop under both renderers, and `dev/mechanics_test.tscn` passes its 67 checks. A scripted run through The Midway in the game scene, from the striker to the goal, passed on desktop.
+- Ces's first playtest notes (2026-12-16) are worked through and waiting on Ces's review, uncommitted (see Playtest fixes below).
 - Known issue: closing a part card logs `ERROR: Condition "p_elem->_root" is true` (from `self_list.h`) twice as the game unpauses. The Engine Yard does it too at commit 5f710a9. A plain pause and unpause doesn't, and nor does a card shown without a pickup, so something the pickup leaves running is involved. Nothing visible goes wrong. Cause not found.
 - No CI. The one export preset is `Web`, for the Xogot Jam 5 entry (below); `SCOPE.md` rules out other exported builds. The target is playing it in Xogot on the iPad, and done is eight levels with The Big Top last.
 - Remote: public repo github.com/ces0491/bud (origin). Ces confirms before each commit and push.
@@ -29,7 +30,7 @@ The order:
    - Scrap crates (Raff's punch), a high striker, paw plates for Bud only, an iron portcullis and a carnival drum as the bounce pad.
    - Title screen rebuilt as a carnival stage; UI restyled through `UiStyle` (dark cards with brass borders, condensed bold font).
    - Levels renamed and stories, tips and hints rewritten in the drier voice.
-   - Music rewritten as one swung A-minor tune in three arrangements; new sounds for scan, smash and bell.
+   - Music rewritten as one swung A-minor tune in three arrangements; new sounds for scan, smash and bell. Ces found it eerie, so after the playtest it became a C-major ragtime tune (see Playtest fixes).
 3. Story and parts-as-upgrades. Ces approved the plan on 2026-12-15:
    - **Story:** the Barker stripped Bud for parts to run the rides. Bud jumps ship over Lantern Rock and loses his jets in the fall. Raff finds him and means to cash him in for the Barker's reward, which takes them both through the fair to the Big Top. Each part they take back shuts a ride down and gives Bud an ability back, and the Barker complains over Bud's screen. Raff throws Bud for the first time in The Big Wheel. In The Big Top the Barker offers the reward and Raff turns it down. Told in text only: level intro cards, Barker broadcasts, part cards, and an ending after The Big Top.
    - **Gears** stay as collectibles and star ratings (Bud's loose bits). Each level's part is a separate pickup.
@@ -40,6 +41,19 @@ The order:
 
 Both characters are modelled meshes: `tools/blender/raff.py` and `bud.py` build skinned models with the shared helpers in `modelkit.py`, `models/raff.glb` and `models/bud.glb` are the exports, and `ModelRig` lets `raff.gd` and `bud.gd` animate them through pivot nodes.
 
+## Playtest fixes
+
+Ces played the first three levels on desktop on 2026-12-16. What changed:
+
+- **Jumping:** a jump takes off at full run speed in the held direction (it used to start from rest and build up after takeoff), the air jump can turn, and air drag is low so a jump keeps its run. Ces couldn't jump diagonally with the arrow keys. Diagonals measured fine with scripted input, so keyboard ghosting (two arrows and Space at once) is the likely cause, and WASD is the workaround. Not confirmed on Ces's keyboard.
+- **Following:** the character you control records a trail (`TrailPoint`: walk, jump and air jump points, stored relative to the body they were on so they ride lifts). The follower walks it, jumps where the leader jumped once `_can_reach()` says its own jump makes the landing, and waits at an edge while standing on, or waiting for, a moving body (`_moves()`). Before, 2 of the 10 follow runs in the new test courses fell. Now none of the 12 do, including a shuttle course.
+- **Depth:** a darker blob shadow, and a warm ring under the controlled character while it's in the air.
+- **Flicker:** the cloud sea's lightning flashed square 50 m cells for 2 or 3 frames. It's now a rare round glow that swells and fades. String lights and sign bulbs pulse smoothly instead of switching, and the camera eases back out after a wall instead of jumping. A 600-frame still capture of Lantern Rock showed no flashes left in the sea.
+- **Shine:** `Toon.make_surface` has no highlight now; grass and leaves showed hard white discs.
+- **Background:** `dusk_sky.gdshader` replaces each scene's procedural sky (glow round the sun, high streaks, two ranges of storm-cloud towers on the horizon). The cloud sea planes are 2000 m, fog fades to the sea's colour, and the Engine Yard's dark floor slab is gone, so the yard sits over the storm like the other levels, its smokestacks rising out of the clouds. Frame rates under Compatibility on desktop matched the previous commit within noise.
+- **Music:** a new tune in C major, ragtime-style, with an F minor and an A minor turn, and less wobble in the calliope and organ. WAVs of the four arrangements were rendered for Ces to judge.
+- **Not built, waiting on Ces:** jeopardy (the game has no health, hazards or timer; a fall respawns at the last safe spot) and main-menu additions (How to play, Credits, settings on the title). Either changes `SCOPE.md`.
+
 ## Xogot Jam 5
 
 Ces decided on 2026-12-16 to enter the game in [Xogot Jam 5](https://itch.io/jam/xogot-jam-5), and `SCOPE.md` was revised to allow its web build.
@@ -49,7 +63,7 @@ Ces decided on 2026-12-16 to enter the game in [Xogot Jam 5](https://itch.io/jam
 - The game has to be playable on itch.io as a web build. Ces uploads and submits it from Ces's own itch.io account.
 - The description has to say what was new during the jam, what Xogot and Godot were each used for, and the extent of AI use (most of the code, the model scripts and the copy, directed, reviewed and tested by Ces), and credit anything not made for the game, which so far is the Barlow Condensed font.
 - Judging covers the theme, how much and how well Xogot was used, and how well the game was designed and tested for iPhone and iPad.
-- The web build was exported and run in desktop Chrome on 2026-12-16: the title, a level, swapping and scanning worked, at about 50 frames a second at 1920x988 with no console errors. After Barlow went in, the title, level select (with drawn stars) and a level were checked again in Chrome. Re-exported with The Midway on 2026-12-16 and run in desktop Chrome: the title, level select and The Midway worked with no console errors, at 32 frames a second in The Midway and 35 in The Engine Yard, measured in the same session at 1920x988. It hasn't been tried in Safari on the iPad, whose WebGL 2 support Godot's docs warn about, and its sound hasn't been heard.
+- The web build was exported and run in desktop Chrome on 2026-12-16: the title, a level, swapping and scanning worked, at about 50 frames a second at 1920x988 with no console errors. After Barlow went in, the title, level select (with drawn stars) and a level were checked again in Chrome. Re-exported with The Midway on 2026-12-16 and run in desktop Chrome: the title, level select and The Midway worked with no console errors, at 32 frames a second in The Midway and 35 in The Engine Yard, measured in the same session at 1920x988. It hasn't been tried in Safari on the iPad, whose WebGL 2 support Godot's docs warn about, and its sound hasn't been heard. Re-exported with the playtest fixes on 2026-12-16: the title and Lantern Rock loaded in Chrome, but the frame rate couldn't be measured, because Chrome held even a blank page to about one frame a second (the window wasn't in front). Measure with the Chrome window in front.
 
 ## Working across iPad and desktop
 
@@ -118,7 +132,9 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 - `toon.gdshader` applies its `shade_tint` band only to directional lights (`LIGHT_IS_DIRECTIONAL`). Omni and spot lights use their attenuation instead; with the band, a lamp lit a hard-edged sphere.
 - The toon shader's rim light swamps thin meshes like grass blades, which come out nearly white. Set rim to 0 for them, as `scrub_patch.gd` does.
 - A large flat `Toon.world_metal` surface catches one big sun highlight. Floors use `Toon.make_surface`, which is matte.
-- The camera's SpringArm collides with layer 1, so solid decor beside a path pulls the camera in. Give decor collision only where characters should bump into it.
+- The camera's SpringArm collides with layer 1, so solid decor beside a path pulls the camera in. Give decor collision only where characters should bump into it. The camera hangs off the rig, not the arm: the arm only measures (`get_hit_length()`), and `camera_rig.gd` pulls in at once and eases out.
+- `_floor_body()` reads the floor from the last move's slide collisions first. A ray straight down misses at a rounded platform edge, where the follower stops, and it then gave up while riding a shuttle.
+- The follow test courses (`_course()`, `_run_course()`) have the puppet leader brake into each waypoint and jump only from the floor. A leader that overshoots corners or jumps mid-air leaves a trail no follower could walk, and the check fails for the wrong reason.
 - Value noise lines up into squares unless each octave is rotated, as `TURN` does in `cloud_sea.gdshader`.
 - A function in the mechanics test that awaits and hits a script error stops there, and its caller carries on. The `_test_*` functions therefore end with `return true`, and `_run()` passes each result to `_ran()`, which counts anything else as a failure. A new check function needs the same.
 - A script run with `-s` is compiled before the autoloads exist. If it names a project class whose code uses an autoload (`PlayableCharacter` uses `Sfx`), that class fails to compile for the whole run. Throwaway capture scripts should hold nodes as `Node3D` and use `call()`.

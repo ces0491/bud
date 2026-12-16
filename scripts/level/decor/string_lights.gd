@@ -1,7 +1,8 @@
 @tool
 extends Node3D
 ## A sagging string of carnival bulbs, with pennants if `pennants` is on,
-## from this node to `end` (a local offset). The bulbs chase slowly.
+## from this node to `end` (a local offset). A slow wave of light runs
+## along the bulbs, fading rather than switching so it doesn't flicker.
 ## Decorative only, so hang them above head height or off the path.
 
 @export var end := Vector3(6, 0, 0):
@@ -39,10 +40,10 @@ func _process(delta: float) -> void:
 	if Engine.is_editor_hint() or _bulbs == null:
 		return
 	_time += delta
-	var lead := int(_time * 4.0)
 	for i in _count:
 		var c := colors[i % colors.size()]
-		_bulbs.set_instance_color(i, c if (i + lead) % 4 != 0 else c.darkened(0.55))
+		var dim := 0.5 + 0.5 * sin(TAU * (float(i) / 8.0 - _time * 0.4))
+		_bulbs.set_instance_color(i, c.darkened(0.4 * dim))
 
 
 func _queue_rebuild() -> void:

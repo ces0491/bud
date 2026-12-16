@@ -2,7 +2,9 @@ class_name CameraRig
 extends Node3D
 ## Smooth third-person orbit camera. Follows `target`, glides over when the
 ## target changes, and orbits with the right stick, Q/E/R/F, right-mouse drag
-## or a touch drag on the right side of the screen.
+## or a touch drag on the right side of the screen. A spring arm finds how
+## far back the camera can sit without a wall in the way: the camera moves in
+## at once, so it never looks through a wall, and eases back out.
 
 @export var target: Node3D
 @export var distance := 7.5
@@ -14,12 +16,15 @@ extends Node3D
 @export var drag_sensitivity := 0.006
 @export var follow_speed := 8.0
 @export var vertical_follow_speed := 4.0
+## How fast the camera eases back out once a wall stops blocking it.
+@export var pull_out_speed := 2.5
 
 var yaw := 0.0
 var pitch := 0.0
 var camera: Camera3D
 var _spring: SpringArm3D
 var _focus := Vector3.ZERO
+var _length := 0.0
 
 
 func _ready() -> void:
@@ -33,9 +38,13 @@ func _ready() -> void:
 	shape.radius = 0.25
 	_spring.shape = shape
 	add_child(_spring)
+	# The camera hangs off the rig, not the arm, so its distance can be
+	# smoothed. The arm only measures.
+	_length = distance
 	camera = Camera3D.new()
 	camera.fov = 60.0
-	_spring.add_child(camera)
+	camera.position = Vector3(0, 0, _length)
+	add_child(camera)
 	camera.make_current()
 	snap_to_target()
 
@@ -77,3 +86,10 @@ func _process(delta: float) -> void:
 		_focus.y = lerpf(_focus.y, desired.y, kv)
 	global_position = _focus
 	rotation = Vector3(pitch, yaw, 0.0)
+
+	var room := _spring.get_hit_length()
+	if room < _length:
+		_length = room
+	else:
+		_length = lerpf(_length, room, 1.0 - exp(-pull_out_speed * delta))
+	camera.position = Vector3(0, 0, _length)

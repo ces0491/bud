@@ -1,11 +1,12 @@
 extends Node
 ## Background music, composed and synthesised in code at startup on a
-## background thread, so the game never stalls. One minor-key tune with swung
-## eighths, in four arrangements:
+## background thread, so the game never stalls. One bright, swung tune in C
+## major, ragtime-style, with two minor turns: an F minor at the end of the
+## first half and an A minor and E7 four bars from the end. Four arrangements:
 ##   "menu"     - calliope, organ and walking bass, no drums (title screen)
 ##   "level"    - calliope lead, organ stabs, walking bass and brushed drums
 ##   "workshop" - a fourth higher and faster, with an organ lead
-##   "midway"   - a tone lower and slower, with a heavier swing
+##   "midway"   - a tone higher, with a heavier swing
 ## Usage: Music.play("level")
 
 const RATE := 16000
@@ -14,33 +15,37 @@ const NYQUIST := RATE * 0.5
 # Chord name -> bass root, semitones from the root to the third, and the three
 # notes the organ plays. All MIDI note numbers.
 const CHORDS := {
-	"Am": {"root": 45, "third": 3, "voicing": [57, 60, 64]},
+	"C": {"root": 48, "third": 4, "voicing": [55, 60, 64]},
+	"C7": {"root": 48, "third": 4, "voicing": [58, 60, 64]},
 	"Dm": {"root": 50, "third": 3, "voicing": [57, 62, 65]},
+	"D7": {"root": 50, "third": 4, "voicing": [54, 60, 62]},
 	"E7": {"root": 40, "third": 4, "voicing": [56, 59, 62]},
 	"F": {"root": 41, "third": 4, "voicing": [57, 60, 65]},
-	"G": {"root": 43, "third": 4, "voicing": [55, 59, 62]},
-	"C": {"root": 48, "third": 4, "voicing": [55, 60, 64]},
+	"Fm": {"root": 41, "third": 3, "voicing": [56, 60, 65]},
+	"G7": {"root": 43, "third": 4, "voicing": [53, 59, 62]},
+	"Am": {"root": 45, "third": 3, "voicing": [57, 60, 64]},
+	"A7": {"root": 45, "third": 4, "voicing": [55, 61, 64]},
 }
-const PROGRESSION := ["Am", "Am", "Dm", "E7", "Am", "F", "Dm", "E7", "F", "G", "C", "Am", "Dm", "E7", "Am", "E7"]
+const PROGRESSION := ["C", "A7", "Dm", "G7", "C", "C7", "F", "Fm", "C", "A7", "D7", "G7", "Am", "E7", "Dm", "G7"]
 # Melody: [start beat, MIDI note, length in beats], written in straight
 # eighths. Off-beat eighths are pushed late when the track is rendered.
 const MELODY := [
-	[0, 76, 1.5], [1.5, 74, 0.5], [2, 72, 0.5], [2.5, 71, 0.5], [3, 69, 1],
-	[4, 72, 0.5], [4.5, 76, 0.5], [5, 81, 1.5], [6.5, 80, 0.5], [7, 81, 1],
-	[8, 77, 1.5], [9.5, 76, 0.5], [10, 74, 1], [11, 69, 1],
-	[12, 68, 0.5], [12.5, 71, 0.5], [13, 74, 0.5], [13.5, 76, 0.5], [14, 74, 1], [15, 71, 1],
-	[16, 76, 1.5], [17.5, 74, 0.5], [18, 72, 0.5], [18.5, 71, 0.5], [19, 69, 1],
-	[20, 72, 0.5], [20.5, 77, 0.5], [21, 81, 1.5], [22.5, 79, 0.5], [23, 77, 1],
-	[24, 74, 1], [25, 77, 0.5], [25.5, 74, 0.5], [26, 72, 1], [27, 71, 1],
-	[28, 68, 1.5], [29.5, 71, 0.5], [30, 76, 2],
-	[32, 81, 1], [33, 79, 0.5], [33.5, 77, 0.5], [34, 76, 1], [35, 72, 1],
-	[36, 79, 1], [37, 77, 0.5], [37.5, 76, 0.5], [38, 74, 1], [39, 71, 1],
-	[40, 76, 0.5], [40.5, 79, 0.5], [41, 84, 1.5], [42.5, 83, 0.5], [43, 79, 1],
-	[44, 81, 2], [46, 76, 1], [47, 72, 1],
-	[48, 74, 0.5], [48.5, 77, 0.5], [49, 81, 1], [50, 79, 0.5], [50.5, 77, 0.5], [51, 74, 1],
-	[52, 80, 1], [53, 76, 0.5], [53.5, 74, 0.5], [54, 71, 1], [55, 68, 1],
-	[56, 69, 0.5], [56.5, 72, 0.5], [57, 76, 1], [58, 81, 1.5], [59.5, 76, 0.5],
-	[60, 77, 0.5], [60.5, 76, 0.5], [61, 74, 0.5], [61.5, 71, 0.5], [62, 68, 1], [63, 71, 1],
+	[0, 72, 1.5], [1.5, 76, 0.5], [2, 79, 1], [3, 76, 1],
+	[4, 73, 1.5], [5.5, 76, 0.5], [6, 79, 1], [7, 81, 1],
+	[8, 77, 1.5], [9.5, 76, 0.5], [10, 74, 0.5], [10.5, 77, 0.5], [11, 81, 1],
+	[12, 79, 1], [13, 77, 0.5], [13.5, 74, 0.5], [14, 71, 1], [15, 67, 1],
+	[16, 72, 1.5], [17.5, 76, 0.5], [18, 79, 1], [19, 84, 1],
+	[20, 82, 1.5], [21.5, 79, 0.5], [22, 76, 1], [23, 72, 1],
+	[24, 81, 1], [25, 77, 0.5], [25.5, 81, 0.5], [26, 84, 1.5], [27.5, 81, 0.5],
+	[28, 80, 1.5], [29.5, 77, 0.5], [30, 72, 2],
+	[32, 76, 1], [33, 79, 0.5], [33.5, 76, 0.5], [34, 72, 1], [35, 76, 1],
+	[36, 79, 1], [37, 81, 0.5], [37.5, 79, 0.5], [38, 76, 1], [39, 73, 1],
+	[40, 74, 1.5], [41.5, 78, 0.5], [42, 81, 1], [43, 84, 1],
+	[44, 83, 1], [45, 81, 0.5], [45.5, 79, 0.5], [46, 77, 1], [47, 74, 1],
+	[48, 76, 1.5], [49.5, 72, 0.5], [50, 69, 1], [51, 72, 1],
+	[52, 71, 1.5], [53.5, 68, 0.5], [54, 71, 1], [55, 74, 1],
+	[56, 77, 1], [57, 76, 0.5], [57.5, 74, 0.5], [58, 77, 1], [59, 81, 1],
+	[60, 79, 1.5], [61.5, 77, 0.5], [62, 74, 0.5], [62.5, 71, 0.5], [63, 67, 1],
 ]
 # Organ drawbars: weights of harmonics 1 to 4.
 const PAD_STOPS := [1.0, 0.4, 0.15, 0.0]
@@ -49,10 +54,10 @@ const LEAD_STOPS := [1.0, 0.5, 0.3, 0.15]
 # "swing" is where an off-beat eighth lands, as a fraction of the beat: 0.5 is
 # straight and 0.667 a full triplet swing.
 const ARRANGEMENTS := {
-	"menu": {"bpm": 100.0, "swing": 0.62, "transpose": 0, "lead": "calliope", "lead_vol": 0.09, "drums": false, "comp": "pad"},
-	"level": {"bpm": 128.0, "swing": 0.64, "transpose": 0, "lead": "calliope", "lead_vol": 0.13, "drums": true, "comp": "stabs"},
-	"workshop": {"bpm": 140.0, "swing": 0.64, "transpose": 5, "lead": "organ", "lead_vol": 0.1, "drums": true, "comp": "stabs"},
-	"midway": {"bpm": 118.0, "swing": 0.66, "transpose": -2, "lead": "calliope", "lead_vol": 0.12, "drums": true, "comp": "stabs"},
+	"menu": {"bpm": 108.0, "swing": 0.6, "transpose": 0, "lead": "calliope", "lead_vol": 0.09, "drums": false, "comp": "pad"},
+	"level": {"bpm": 138.0, "swing": 0.62, "transpose": 0, "lead": "calliope", "lead_vol": 0.13, "drums": true, "comp": "stabs"},
+	"workshop": {"bpm": 148.0, "swing": 0.62, "transpose": 5, "lead": "organ", "lead_vol": 0.1, "drums": true, "comp": "stabs"},
+	"midway": {"bpm": 128.0, "swing": 0.65, "transpose": 2, "lead": "calliope", "lead_vol": 0.12, "drums": true, "comp": "stabs"},
 }
 
 @export var volume_db := -14.0
@@ -238,23 +243,24 @@ func _to_wav(buf: PackedFloat32Array) -> AudioStreamWAV:
 # Each voice adds into the buffer, wrapping at the end so the loop is seamless.
 
 func _calliope(buf: PackedFloat32Array, start: float, length: float, freq: float, vol: float, rng: RandomNumberGenerator) -> void:
-	# Two steam whistles slightly out of tune with each other, plus breath.
+	# Two steam whistles a touch out of tune with each other, plus a little
+	# breath. Kept close in tune with a light vibrato: wider, it wobbled.
 	var n := buf.size()
 	var s0 := int(start * RATE)
 	var total := length + 0.06
 	var w := TAU * freq / RATE
-	var h2 := 0.2 if freq * 2.0 < NYQUIST else 0.0
+	var h2 := 0.3 if freq * 2.0 < NYQUIST else 0.0
 	var ph := 0.0
 	var ph2 := 0.0
 	var breath := 0.0
 	for i in int(total * RATE):
 		var t := float(i) / RATE
 		var e := minf(t / 0.03, 1.0) * clampf((total - t) / 0.06, 0.0, 1.0)
-		var vib := 1.0 + 0.007 * sin(TAU * 6.0 * t)
+		var vib := 1.0 + 0.003 * sin(TAU * 5.5 * t)
 		ph += w * vib
-		ph2 += w * 1.007 * vib
+		ph2 += w * 1.0025 * vib
 		breath = lerpf(breath, rng.randf_range(-1.0, 1.0), 0.4)
-		buf[(s0 + i) % n] += (sin(ph) + h2 * sin(2.0 * ph) + 0.55 * sin(ph2) + 0.08 * breath) * e * vol
+		buf[(s0 + i) % n] += (sin(ph) + h2 * sin(2.0 * ph) + 0.45 * sin(ph2) + 0.04 * breath) * e * vol
 
 
 func _organ(buf: PackedFloat32Array, start: float, length: float, freq: float, vol: float, attack: float, stops: Array) -> void:
@@ -268,7 +274,7 @@ func _organ(buf: PackedFloat32Array, start: float, length: float, freq: float, v
 	for i in int(total * RATE):
 		var t := float(i) / RATE
 		var e := clampf(t / attack, 0.0, 1.0) * clampf((total - t) / 0.05, 0.0, 1.0)
-		var tremolo := 1.0 + 0.1 * sin(TAU * 5.5 * t)
+		var tremolo := 1.0 + 0.05 * sin(TAU * 5.5 * t)
 		var ph := w * i
 		buf[(s0 + i) % n] += (sin(ph) + a2 * sin(2.0 * ph) + a3 * sin(3.0 * ph) + a4 * sin(4.0 * ph)) * e * tremolo * vol
 
