@@ -839,9 +839,10 @@ func _follow_trail(p: TrailPoint) -> bool:
 	if d > 0.05:
 		_ai_move = flat / d
 	if p.kind == TrailPoint.Kind.JUMP and grounded:
-		# Jump at the leader's takeoff spot, or at the edge if the follower's
-		# line reaches it first.
-		if d < 0.6 or not _ground_ahead(_ai_move, 0.45):
+		# Jump at the leader's takeoff spot, at the edge if the follower's
+		# line reaches it first, or from wherever it has walked on to past
+		# the takeoff spot.
+		if d < 0.6 or not _ground_ahead(_ai_move, 0.45) or _past_takeoff(p):
 			return _jump_after(p.id + 1)
 		return false
 	if p.kind == TrailPoint.Kind.AIR_JUMP and not grounded:
@@ -889,8 +890,10 @@ func _follow_trail(p: TrailPoint) -> bool:
 
 
 ## Jumps toward the leader's next landing spot on the trail after `from_id`
-## if a full jump can reach it, and otherwise stands still. Returns true if
-## it's waiting for a moving landing spot to come back in reach.
+## if a full jump can reach it. If it's only too far, walks on toward it
+## while there's ground, to jump from the edge; otherwise stands still.
+## Returns true if it's waiting for a moving landing spot to come back in
+## reach.
 func _jump_after(from_id: int) -> bool:
 	var landing := _trail_landing(from_id)
 	if landing == null:
@@ -899,6 +902,10 @@ func _jump_after(from_id: int) -> bool:
 		return false
 	var gap := landing.world() - global_position
 	if not _can_reach(gap):
+		var toward := Vector3(gap.x, 0.0, gap.z).normalized()
+		if _can_reach(Vector3(0.0, gap.y, 0.0)) and toward != Vector3.ZERO and _ground_ahead(toward, 0.45):
+			_ai_move = toward
+			return false
 		_ai_move = Vector3.ZERO
 		return _moves(landing.body)
 	_ai_jump_pressed = true
@@ -906,6 +913,18 @@ func _jump_after(from_id: int) -> bool:
 	_trail_next = from_id
 	_ai_move = Vector3(gap.x, 0.0, gap.z).normalized()
 	return false
+
+
+## Whether the follower has walked on past the leader's takeoff spot `p`,
+## toward where the leader landed.
+func _past_takeoff(p: TrailPoint) -> bool:
+	var landing := _trail_landing(p.id + 1)
+	if landing == null:
+		return false
+	var land := landing.world()
+	var here := global_position
+	var from := p.world()
+	return Vector2(land.x - here.x, land.z - here.z).length() < Vector2(land.x - from.x, land.z - from.z).length() - 0.1
 
 
 ## Whether `body` can move: a lift, shuttle or carousel, which the follower

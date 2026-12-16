@@ -7,8 +7,9 @@
 - Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows. Steps 1 and 2 of the redesign and the first slice of step 3 are on main. Ces checked step 1 in Xogot; the work since hasn't been run there yet. The second slice of step 3, The Midway, is built and waiting on Ces's review (see below).
 - Three playable levels: Lantern Rock (id `sky`), The Engine Yard (id `workshop`) and The Midway (id `midway`). `Levels.LIST` holds all eight; levels 4 to 8 have an empty `scene`, so they show as "Coming soon". Saved progress is keyed by id, so ids stay fixed when a level is renamed.
 - The lobby (`title.tscn`), game and showcase scenes run without script errors on desktop under both renderers, and `dev/mechanics_test.tscn` passes its 95 checks. A scripted run through The Midway in the game scene, from the striker to the goal, passed on desktop with the hazards in.
-- Jeopardy and the lobby main menu are built, uncommitted and waiting on Ces's review (see Jeopardy and the lobby below). The web build hasn't been re-exported with them.
+- Jeopardy and the lobby main menu are on main at a687336, waiting on Ces's review (see Jeopardy and the lobby below). The web build hasn't been re-exported with them.
 - Ces's first playtest notes (2026-12-16) are worked through and on main at 0c02004, waiting on Ces's review (see Playtest fixes below).
+- Ces's second round of notes (2026-12-16): the camera, the stepping stones and following are fixed, uncommitted and waiting on Ces's review. The theme, Raff's punch and the wind-ups are still open (see Second playtest below).
 - Known issue: closing a part card logs `ERROR: Condition "p_elem->_root" is true` (from `self_list.h`) twice as the game unpauses. The Engine Yard does it too at commit 5f710a9. A plain pause and unpause doesn't, and nor does a card shown without a pickup, so something the pickup leaves running is involved. Nothing visible goes wrong. Cause not found.
 - No CI. The one export preset is `Web`, for the Xogot Jam 5 entry (below); `SCOPE.md` rules out other exported builds. The target is playing it in Xogot on the iPad, and done is eight levels with The Big Top last.
 - Remote: public repo github.com/ces0491/bud (origin). Ces confirms before each commit and push.
@@ -21,7 +22,7 @@ Ces found the game too young-looking and the characters generic, and approved a 
 - **Raff** replaces the player-designed Boy as an authored hero: a 12-year-old scavenger who works alone, with a flight jacket, long orange scarf and a salvaged brass gauntlet (punch, a ground slam from The Midway, and throwing Bud later). Smirks by default.
 - **Bud** is the carnival's escaped "Amazing Mechanical Mutt": lunchbox body, TV-screen face, radar-dish ear, spring leg, cable tail. His scan replaced the sniff.
 - **The Barker**, the ringmaster, wants his star attraction back. Gears become Bud's missing parts, each restoring an ability; Raff's arc runs from working alone to relying on Bud.
-- Tone: carnival-and-scrap decor, chunkier font, drier copy with no exclamation marks, music with a swung beat and minor-key turns.
+- Tone: carnival-and-scrap decor, chunkier font, drier copy with no exclamation marks, music with a swung beat and minor-key turns. The dusk look and the music are being replaced by a sunny fair and a brass band (see Second playtest).
 
 The order:
 
@@ -46,7 +47,7 @@ Both characters are modelled meshes: `tools/blender/raff.py` and `bud.py` build 
 
 Ces played the first three levels on desktop on 2026-12-16. What changed:
 
-- **Jumping:** a jump takes off at full run speed in the held direction (it used to start from rest and build up after takeoff), the air jump can turn, and air drag is low so a jump keeps its run. Ces couldn't jump diagonally with the arrow keys. Diagonals measured fine with scripted input, so keyboard ghosting (two arrows and Space at once) is the likely cause, and WASD is the workaround. Not confirmed on Ces's keyboard.
+- **Jumping:** a jump takes off at full run speed in the held direction (it used to start from rest and build up after takeoff), the air jump can turn, and air drag is low so a jump keeps its run. Ces couldn't jump diagonally with the arrow keys. Diagonals measured fine with scripted input. Confirmed on 2026-12-16: Ces's keyboard drops Space while Up and Left are held, though Up + Right + Space and W + A + Space get through. WASD is the workaround. Ces turned down Z as a second jump key because it sits too close to WASD to press comfortably.
 - **Following:** the character you control records a trail (`TrailPoint`: walk, jump and air jump points, stored relative to the body they were on so they ride lifts). The follower walks it, jumps where the leader jumped once `_can_reach()` says its own jump makes the landing, and waits at an edge while standing on, or waiting for, a moving body (`_moves()`). Before, 2 of the 10 follow runs in the new test courses fell. Now none of the 12 do, including a shuttle course.
 - **Depth:** a darker blob shadow, and a warm ring under the controlled character while it's in the air.
 - **Flicker:** the cloud sea's lightning flashed square 50 m cells for 2 or 3 frames. It's now a rare round glow that swells and fades. String lights and sign bulbs pulse smoothly instead of switching, and the camera eases back out after a wall instead of jumping. A 600-frame still capture of Lantern Rock showed no flashes left in the sea.
@@ -54,6 +55,20 @@ Ces played the first three levels on desktop on 2026-12-16. What changed:
 - **Background:** `dusk_sky.gdshader` replaces each scene's procedural sky (glow round the sun, high streaks, two ranges of storm-cloud towers on the horizon). The cloud sea planes are 2000 m, fog fades to the sea's colour, and the Engine Yard's dark floor slab is gone, so the yard sits over the storm like the other levels, its smokestacks rising out of the clouds. Frame rates under Compatibility on desktop matched the previous commit within noise.
 - **Music:** a new tune in C major, ragtime-style, with an F minor and an A minor turn, and less wobble in the calliope and organ. WAVs of the four arrangements were rendered for Ces to judge.
 - **Jeopardy and a main menu:** Ces asked where the jeopardy was and whether there was a main menu. Both were built next (below), and `SCOPE.md` gained a Done item for each.
+
+## Second playtest
+
+Ces played again on 2026-12-16, after the jeopardy and lobby commit. What changed:
+
+- **Camera:** the Engine Yard's open gate hid Raff on the bridge behind its beam. An open gate had no collision at all, so the camera couldn't see the beam. Gate posts and beams now stay solid, and the camera looks for a clear angle when the player's chosen one is blocked (see Gotchas). With Raff placed at six spots along the bridge at three camera tilts, the beam hid him at 4 of the 18 before and at none after. The string of lights at that gate hung across the same view, so it's 0.3 m higher, sags less and has no pennants.
+- **Stepping stones:** Lantern Rock's three stones are 3 m across instead of 2.4 m, and the middle one (and the gear over it) moved 1 m right, so both hops run along the 45° diagonals that W + A and W + D give. Replays with real key events land from the middle of each stone with Space pressed up to 0.33 s after the direction keys. Before, the second hop missed from 0.2 s.
+- **Following:** Bud stopped on Raff's takeoff spot whenever the landing was beyond his jump from there, as it is when Raff hops from the middle of a stone. He now walks on to the edge and jumps from there, unless the landing is too high for him. In a puppet run across the stones, Bud followed onto each stone and the drum plaza without falling.
+
+Still open, raised by Ces in the same session:
+
+- The Stormfair comes across as creepy, from the lighting to the music. Ces chose on 2026-12-16, from the options offered, a **sunny fair**: the Stormfair story and the eight levels stay, but on a bright afternoon (blue sky, white clouds, warm sun, light shadows, little fog), with the storm on the horizon instead of all round. The music becomes a **brass band**: brass, snare and tuba bass, major key, quicker. Turned down: a warm golden hour, and dropping the carnival.
+- Raff's punch looks weak.
+- The wind-up minions look friendly, like someone to stop and talk to, not like bad guys.
 
 ## Jeopardy and the lobby
 
@@ -150,6 +165,7 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 - The toon shader's rim light swamps thin meshes like grass blades, which come out nearly white. Set rim to 0 for them, as `scrub_patch.gd` does.
 - A large flat `Toon.world_metal` surface catches one big sun highlight. Floors use `Toon.make_surface`, which is matte.
 - The camera's SpringArm collides with layer 1, so solid decor beside a path pulls the camera in. Give decor collision only where characters should bump into it. The camera hangs off the rig, not the arm: the arm only measures (`get_hit_length()`), and `camera_rig.gd` pulls in at once and eases out.
+- The camera only sees scenery on layer 1, so anything overhead without collision, like a string of lights, can hide the player. When the player's chosen angle is blocked, `camera_rig.gd` sphere-casts other pitches and eases to the nearest clear one, lower before higher, keeping to that side while the obstacle moves, so it follows the player under a beam. It turns back only when the chosen angle and the arc back to it are clear. Ces asked for cameras that go under, over and through things.
 - `_floor_body()` reads the floor from the last move's slide collisions first. A ray straight down misses at a rounded platform edge, where the follower stops, and it then gave up while riding a shuttle.
 - The follow test courses (`_course()`, `_run_course()`) have the puppet leader brake into each waypoint and jump only from the floor. A leader that overshoots corners or jumps mid-air leaves a trail no follower could walk, and the check fails for the wrong reason.
 - Value noise lines up into squares unless each octave is rotated, as `TURN` does in `cloud_sea.gdshader`.

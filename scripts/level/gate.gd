@@ -26,6 +26,11 @@ func _ready() -> void:
 	_shape.shape = box
 	_shape.position.y = height * 0.5
 	add_child(_shape)
+	# The posts and the beam stay solid after the gate opens. That also lets
+	# the camera see them and find a way past instead of looking through them.
+	for side: float in [-1.0, 1.0]:
+		_solid(Vector3(0.36, height + 0.3, 0.5), Vector3(side * (width * 0.5 + 0.18), (height + 0.3) * 0.5, 0))
+	_solid(Vector3(width + 0.72, 0.36, 0.5), Vector3(0, height + 0.15, 0))
 
 	var frame := Toon.world_metal(frame_color, 0.5)
 	var brass := Toon.world_metal(Palette.BRASS, 0.9)
@@ -63,6 +68,15 @@ func _ready() -> void:
 		_mesh(_bars, spike, brass, Vector3(x, -height + 0.04, 0))
 	for f: float in [0.3, 0.7]:
 		_mesh(_bars, Toon.box(Vector3(width - 0.1, 0.08, 0.13)), iron, Vector3(0, -height * f, 0))
+
+
+func _solid(size: Vector3, pos: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	cs.shape = box
+	cs.position = pos
+	add_child(cs)
 
 
 func _mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> void:

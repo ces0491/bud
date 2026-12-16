@@ -107,7 +107,7 @@ scripts/
   palette.gd               Shared colours (dusk sky, brass, signal orange, carnival neon)
   toon.gd                  Materials + procedural meshes (rounded box/cylinder, star)
   fx.gd                    One-shot particles (dust, sparkle, confetti, ring pop)
-  camera_rig.gd            Third-person orbit camera
+  camera_rig.gd            Third-person orbit camera that finds a way under, over or past scenery
   main.gd                  Game scene logic (spawning, swapping, gears, finishing)
 models/
   raff.glb, bud.glb        Skinned character models, exported by the scripts in tools/blender
@@ -142,7 +142,8 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   partner you aren't controlling, a blob shadow with a ring under the controlled character while it's
   in the air, dust and sounds. The character you control leaves a trail of where it walked and
   jumped, and the follower walks that trail and jumps where you jumped once its own jump can reach the
-  landing, waiting at the edge for a lift or shuttle to come back. If the partner can't follow, it
+  landing. If the landing is too far from where you took off, it walks on to the edge and jumps from
+  there, and it waits at the edge for a lift or shuttle to come back. If the partner can't follow, it
   **waits** (it never teleports past puzzles) and the HUD hints you to swap and fetch it. `air_hold` and `dive_speed` drive a straight drop (Raff's slam) and
   call `_on_dive_landed()` when it lands. `Raff` and `Bud` build their looks in `_build_visual()` and
   animate in `_animate()`.
@@ -265,7 +266,7 @@ Each script holds its character's joint positions, meshes and skinning. The shap
 | `cracked_boards.gd` | StaticBody3D | Rotten boards (`slammable`). Raff's slam breaks them, then calls `activate()` on `targets` |
 | `slam_plate.gd` | StaticBody3D | Strength-test plate (`slammable`). Raff's slam presses it for good and calls `activate()` on `targets` |
 | `carousel.gd` | AnimatableBody3D | Carousel that carries whoever stands on its deck, open above the deck so the camera can follow. `deactivate()` winds it down |
-| `gate.gd` | StaticBody3D | Iron portcullis. Opens after `switches_needed` `activate()` calls |
+| `gate.gd` | StaticBody3D | Iron portcullis. Opens after `switches_needed` `activate()` calls. The posts and beam stay solid, so the camera finds its way under or over the beam |
 | `gear.gd` | Area3D | Collectible. `hidden = true` keeps it invisible until Bud's scan finds it |
 | `bounce_pad.gd` | Area3D | Carnival drum that throws characters upward |
 | `goal_flag.gd` | Area3D | Level goal (group `goal`); triggers the finish celebration. While `locked_hint` is set it shows that instead |
