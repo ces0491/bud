@@ -27,8 +27,11 @@ const LIST: Array[Dictionary] = [
 	{
 		"id": "midway",
 		"name": "The Midway",
-		"scene": "",
-		"color": Palette.SIGNAL,
+		"scene": "res://scenes/levels/midway.tscn",
+		"music": "midway",
+		"color": Palette.WOOD,
+		"story": "Past the Engine Yard is the Midway, where the Stormfair makes its money. Every stall is lit and nobody is minding any of them.\n\nThe Barker talks over Bud's screen more often now. Raff has started talking back.",
+		"tip": "Once Bud has his spring back, hold the ability button to wind it. A quick tap still scans.",
 	},
 	{
 		"id": "mirrors",

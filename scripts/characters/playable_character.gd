@@ -73,9 +73,14 @@ var action_time := 0.0
 var expression_override := ""
 ## Skips idle fidgets and glances, e.g. for close-ups.
 var hold_still := false
-## Ids of Bud's parts (see Parts) this character has back. Characters start
-## with all of them; the game scene calls apply_parts() with the profile's.
+## Ids of the parts (see Parts) found so far. Characters start with all of
+## them; the game scene calls apply_parts() with the profile's.
 var parts: Array[String] = []
+## Seconds left to hang still in mid-air, ignoring gravity and steering.
+var air_hold := 0.0
+## While above zero, the character drops straight down at this speed with no
+## steering, and _on_dive_landed() runs when it lands. Raff's slam uses both.
+var dive_speed := 0.0
 
 var _yaw := PI
 var _spin := 0.0
@@ -126,6 +131,11 @@ func has_part(id: String) -> bool:
 
 ## Override to turn abilities and pieces of the model on or off to match `parts`.
 func _on_parts_changed() -> void:
+	pass
+
+
+## Override to react to landing from a dive (see `dive_speed`).
+func _on_dive_landed() -> void:
 	pass
 
 
@@ -253,7 +263,10 @@ func _physics_process(delta: float) -> void:
 		_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = jump_buffer_time if jump_pressed else maxf(_jump_buffer - delta, 0.0)
 
-	if _jump_buffer > 0.0 and _coyote > 0.0:
+	var diving := air_hold > 0.0 or dive_speed > 0.0
+	if diving:
+		_jump_buffer = 0.0
+	elif _jump_buffer > 0.0 and _coyote > 0.0:
 		_start_jump(jump_velocity, false)
 	elif jump_pressed and not on_floor and _air_jumps_left > 0:
 		_air_jumps_left -= 1
@@ -261,7 +274,12 @@ func _physics_process(delta: float) -> void:
 
 	# Gravity, short hops and hovering.
 	is_hovering = false
-	if not on_floor:
+	if air_hold > 0.0:
+		air_hold -= delta
+		velocity = Vector3.ZERO
+	elif dive_speed > 0.0:
+		velocity = Vector3(0.0, -dive_speed, 0.0)
+	elif not on_floor:
 		var g := gravity
 		if velocity.y < 0.0:
 			g *= fall_gravity_multiplier
@@ -277,20 +295,24 @@ func _physics_process(delta: float) -> void:
 
 	# Horizontal movement.
 	var hvel := Vector3(velocity.x, 0.0, velocity.z)
-	var target := move_dir * move_speed * _speed_mult
-	var accel := air_acceleration
-	if on_floor:
-		accel = acceleration if move_dir.length_squared() > 0.001 else friction
-	hvel = hvel.move_toward(target, accel * delta)
-	velocity.x = hvel.x
-	velocity.z = hvel.z
-	if hvel.length() > 0.3:
-		_yaw = lerp_angle(_yaw, atan2(hvel.x, hvel.z), 1.0 - exp(-turn_speed * delta))
+	if not diving:
+		var target := move_dir * move_speed * _speed_mult
+		var accel := air_acceleration
+		if on_floor:
+			accel = acceleration if move_dir.length_squared() > 0.001 else friction
+		hvel = hvel.move_toward(target, accel * delta)
+		velocity.x = hvel.x
+		velocity.z = hvel.z
+		if hvel.length() > 0.3:
+			_yaw = lerp_angle(_yaw, atan2(hvel.x, hvel.z), 1.0 - exp(-turn_speed * delta))
 
 	var fall_speed := velocity.y
 	move_and_slide()
 
 	var now_on_floor := is_on_floor()
+	if now_on_floor and dive_speed > 0.0 and air_hold <= 0.0:
+		dive_speed = 0.0
+		_on_dive_landed()
 	if now_on_floor and not _was_on_floor:
 		_squash = Vector3(1.3, 0.7, 1.3)
 		if fall_speed < -7.0:
@@ -418,6 +440,10 @@ func _update_visual(delta: float, horizontal_speed: float) -> void:
 func _respawn() -> void:
 	global_position = _safe_position + Vector3.UP * 0.5
 	velocity = Vector3.ZERO
+	if air_hold > 0.0 or dive_speed > 0.0:
+		action = ""
+	air_hold = 0.0
+	dive_speed = 0.0
 	_squash = Vector3.ONE * 0.2
 	reset_physics_interpolation()
 	Fx.dust(self, global_position, 10, true)

@@ -17,8 +17,8 @@ var gears := 0
 var total_gears := 0
 var level_complete := false
 var _told_about_scan := false
-## The part this level gives back (see Parts), or "".
-var _level_part := ""
+## The parts this level gives back (see Parts).
+var _level_parts: Array[String] = []
 var _ability_shown := ""
 
 
@@ -34,15 +34,16 @@ func _ready() -> void:
 	hud.title_pressed.connect(_open_title.bind(false))
 	hud.levels_pressed.connect(_open_title.bind(true))
 	hud.next_level_pressed.connect(_play_next)
-	_level_part = Parts.for_level(level_id)
-	var part_missing := not _level_part.is_empty() and not PlayerProfile.has_part(_level_part)
+	_level_parts = Parts.for_level(level_id)
+	var missing := _missing_hint()
 	for goal in get_tree().get_nodes_in_group("goal"):
 		goal.connect("reached", _on_goal_reached)
-		if part_missing:
-			goal.set("locked_hint", String(Parts.get_part(_level_part)["missing"]))
+		if not missing.is_empty():
+			goal.set("locked_hint", missing)
 	for node in get_tree().get_nodes_in_group("bud_parts"):
 		var part := node as BudPart
 		if PlayerProfile.has_part(part.part_id):
+			part.stop_rides(true)
 			part.remove_from_group("bud_parts")
 			part.queue_free()
 		else:
@@ -176,21 +177,36 @@ func _on_gear_collected(_by: Node3D) -> void:
 			Fx.confetti(c, c.global_position + Vector3.UP, 50)
 
 
+## What the goal says while one of this level's parts is still missing, or "".
+func _missing_hint() -> String:
+	for id in _level_parts:
+		if not PlayerProfile.has_part(id):
+			return String(Parts.get_part(id)["missing"])
+	return ""
+
+
 func _on_part_collected(part_id: String, _by: PlayableCharacter) -> void:
 	PlayerProfile.add_part(part_id)
 	_apply_parts()
-	if part_id == _level_part:
-		for goal in get_tree().get_nodes_in_group("goal"):
+	var missing := _missing_hint()
+	for goal in get_tree().get_nodes_in_group("goal"):
+		if missing.is_empty():
 			goal.call("unlock")
+		else:
+			goal.set("locked_hint", missing)
+	var part := Parts.get_part(part_id)
 	(bud as Bud).emote_happy(3.0)
-	bud.celebrate()
-	Sfx.play("bark", 1.0, 0.0, 0.08)
+	if part.get("who", "bud") == "raff":
+		raff.celebrate()
+		Sfx.play("cheer", 1.0, -4.0, 0.0)
+	else:
+		bud.celebrate()
+		Sfx.play("bark", 1.0, 0.0, 0.08)
 	# Let the pickup finish its flourish before the card pauses the game. The
 	# timer stops while paused, so the card can't open over the pause menu.
 	await get_tree().create_timer(0.7, false).timeout
 	if level_complete:
 		return
-	var part := Parts.get_part(part_id)
 	hud.show_card(String(part["name"]), String(part["found"]), String(part["use"]),
 			hud.show_broadcast.bind(String(part["barker"]), 5.5))
 

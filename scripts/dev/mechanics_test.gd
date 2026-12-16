@@ -32,6 +32,10 @@ func _run() -> void:
 	_ran(await _test_socket(), "socket")
 	_ran(await _test_platform_resumes(), "platform resumes")
 	_ran(await _test_goal_lock(), "goal lock")
+	_ran(await _test_slam(), "slam")
+	_ran(await _test_spring(), "spring")
+	_ran(await _test_carousel(), "carousel")
+	_ran(await _test_hidden_part(), "hidden part")
 	for i in Levels.LIST.size():
 		if Levels.is_available(i):
 			var id := String(Levels.LIST[i]["id"])
@@ -86,6 +90,27 @@ func _puppet(scene: PackedScene, stage: Node3D, pos: Vector3, yaw: float) -> Pla
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, true, true).timeout
+
+
+## Holds the ability button for `seconds`, as a player would, then lets go.
+## The press goes through use_ability() directly, since a just-pressed check
+## can miss an action pressed from a timer.
+func _hold_ability(c: PlayableCharacter, seconds: float) -> void:
+	Input.action_press("ability")
+	c.call("use_ability")
+	await _wait(seconds)
+	Input.action_release("ability")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+## The highest `c` gets above `base` over the next `seconds`.
+func _max_rise(c: Node3D, base: float, seconds: float) -> float:
+	var top := base
+	for frame in int(seconds * Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+		top = maxf(top, c.global_position.y)
+	return top - base
 
 
 func _test_crate() -> bool:
@@ -300,6 +325,150 @@ func _test_goal_lock() -> bool:
 	return true
 
 
+func _test_slam() -> bool:
+	var stage := _stage()
+	var boards := CrackedBoards.new()
+	boards.position = Vector3(0, 1.5, 0)
+	stage.add_child(boards)
+	var target := _Target.new()
+	stage.add_child(target)
+	var plate := SlamPlate.new()
+	plate.position = Vector3(5, 0, 0)
+	stage.add_child(plate)
+	var paths: Array[NodePath] = [plate.get_path_to(target)]
+	plate.targets = paths
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(0, 1.6, 0), 0.0) as Raff
+	var none: Array[String] = []
+	raff.apply_parts(none)
+	await _wait(0.4)
+	raff.puppet_jump()
+	await _wait(0.3)
+	raff.slam()
+	await _wait(1.0)
+	_check(not boards.is_broken() and raff.global_position.y > 1.2, "without the striker's weight Raff can't slam")
+	var slam: Array[String] = ["slam"]
+	raff.apply_parts(slam)
+	var weight: Node3D = raff.get("_weight")
+	_check(weight.visible, "the weight shows on Raff's gauntlet once he has it")
+	raff.puppet_jump()
+	await _wait(0.3)
+	raff.slam()
+	await _wait(1.2)
+	_check(boards.is_broken() and raff.global_position.y < 0.5, "Raff's slam breaks cracked boards and drops him through")
+	raff.place_at(Vector3(5, 0.3, 0))
+	await _wait(0.5)
+	var stood := target.hits
+	raff.puppet_jump()
+	await _wait(0.3)
+	raff.slam()
+	await _wait(1.0)
+	_check(stood == 0 and target.hits == 1, "a slam plate ignores Raff standing on it and takes his slam")
+	await _clear(stage)
+	return true
+
+
+func _test_spring() -> bool:
+	var stage := _stage()
+	var bud := _puppet(BUD_SCENE, stage, Vector3.ZERO, 0.0) as Bud
+	bud.puppet = false
+	bud.set_player_controlled(true)
+	var none: Array[String] = []
+	bud.apply_parts(none)
+	await _wait(0.4)
+	var peg: Node3D = bud.get("_peg_mesh")
+	var spring_mesh: Node3D = bud.get("_spring_mesh")
+	_check(peg.visible and not spring_mesh.visible, "Bud has a peg leg until he gets his spring back")
+	var base := bud.global_position.y
+	await _hold_ability(bud, 0.8)
+	_check(await _max_rise(bud, base, 1.0) < 0.3, "without his spring, holding scan doesn't jump him")
+	var spring: Array[String] = ["spring"]
+	bud.apply_parts(spring)
+	_check(spring_mesh.visible and not peg.visible, "his spring shows on him once he has it")
+	await _wait(0.6)
+	base = bud.global_position.y
+	await _hold_ability(bud, 0.05)
+	var scanned := float(bud.get("_scan_cooldown")) > 0.0
+	_check(scanned and await _max_rise(bud, base, 1.0) < 0.3, "with his spring, a tap on scan still scans")
+	base = bud.global_position.y
+	await _hold_ability(bud, 0.25)
+	var low := await _max_rise(bud, base, 1.6)
+	await _wait(0.4)
+	base = bud.global_position.y
+	await _hold_ability(bud, 0.9)
+	var high := await _max_rise(bud, base, 1.6)
+	_check(low > 1.4 and low < high - 1.0, "a short wind springs Bud lower than a long one (%.2f m, %.2f m)" % [low, high])
+	_check(high > 3.5, "a full wind springs Bud clear of a 3.4 m ledge (%.2f m)" % high)
+	bud.set_player_controlled(false)
+	# The ledges Bud springs up to are meant to be out of Raff's reach, and
+	# the carousel's drum within it.
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(4, 0, 0), 0.0)
+	await _wait(0.4)
+	base = raff.global_position.y
+	raff.puppet_jump_held = true
+	raff.puppet_jump()
+	var top := base
+	for frame in 120:
+		await get_tree().physics_frame
+		if frame > 5 and raff.velocity.y <= 0.0 and int(raff.get("_air_jumps_left")) > 0:
+			raff.puppet_jump()
+		top = maxf(top, raff.global_position.y)
+	raff.puppet_jump_held = false
+	var drum := Carousel.new()
+	var need := drum.drum_top() + 0.14 - drum.deck_height
+	drum.free()
+	_check(top - base > need + 0.2 and top - base < 3.2,
+			"Raff's double jump clears the carousel drum from its deck and stays short of 3.4 m (%.2f m)" % (top - base))
+	await _clear(stage)
+	return true
+
+
+func _test_carousel() -> bool:
+	var stage := _stage()
+	var ride := Carousel.new()
+	stage.add_child(ride)
+	var part := BudPart.new()
+	part.part_id = "spring"
+	part.position = Vector3(0, ride.drum_top() + 0.5, 0)
+	stage.add_child(part)
+	var stops: Array[NodePath] = [part.get_path_to(ride)]
+	part.stops = stops
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(3.0, ride.deck_height + 0.1, 0), 0.0)
+	await _wait(0.4)
+	var before := raff.global_position
+	await _wait(1.0)
+	_check(raff.global_position.distance_to(before) > 0.8, "the carousel carries whoever stands on its deck")
+	# On top of the drum, where his double jump puts him.
+	raff.place_at(Vector3(0.0, ride.drum_top() + 0.3, 0.3))
+	await _wait(0.6)
+	_check(not part.is_in_group("bud_parts"), "the spring can be taken from the top of the drum")
+	await _wait(Carousel.STOP_TIME + 0.5)
+	var angle := ride.rotation.y
+	await _wait(0.5)
+	_check(not ride.is_running() and absf(ride.rotation.y - angle) < 0.001, "taking the spring stops the carousel")
+	await _clear(stage)
+	return true
+
+
+func _test_hidden_part() -> bool:
+	var stage := _stage()
+	var part := BudPart.new()
+	part.part_id = "slam"
+	part.hidden_until_activated = true
+	part.position = Vector3(0, 1, -2)
+	stage.add_child(part)
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(0, 0, -2), 0.0)
+	await _wait(0.6)
+	var early := not part.is_in_group("bud_parts")
+	raff.place_at(Vector3(0, 0, 2))
+	part.activate()
+	await _wait(1.0)
+	raff.place_at(Vector3(0, 0, -2))
+	await _wait(0.5)
+	_check(not early and not part.is_in_group("bud_parts"), "a part that drops in can't be taken until it has")
+	await _clear(stage)
+	return true
+
+
 ## Each part's level exists, and holds that part.
 func _test_parts_have_levels() -> bool:
 	for part in Parts.LIST:
@@ -326,16 +495,22 @@ func _test_level_loads(id: String) -> bool:
 	var ok := level != null and level.get_node_or_null("RaffSpawn") != null and level.get_node_or_null("BudSpawn") != null
 	var gears := get_tree().get_nodes_in_group("gears").size()
 	_check(ok and gears > 0, "level '%s' loads with spawns and %d gears" % [id, gears])
-	# Switches and sockets name their targets by path, which a moved node breaks.
+	# Switches, sockets and parts name what they work by path, which a moved
+	# node breaks. Checked on a fresh copy, since the game removes parts
+	# already found.
+	var copy: Node = (load(String(Levels.get_level(id)["scene"])) as PackedScene).instantiate()
 	var dangling := 0
-	for piece in level.find_children("*", "", true, false):
-		if not "targets" in piece:
-			continue
-		for path: NodePath in piece.get("targets"):
-			var target := piece.get_node_or_null(path)
-			if target == null or not target.has_method("activate"):
-				dangling += 1
-	_check(dangling == 0, "every switch and socket in '%s' reaches its targets" % id)
+	for piece in copy.find_children("*", "", true, false):
+		for prop: String in ["targets", "stops"]:
+			if not prop in piece:
+				continue
+			var method := "activate" if prop == "targets" else "deactivate"
+			for path: NodePath in piece.get(prop):
+				var target := piece.get_node_or_null(path)
+				if target == null or not target.has_method(method):
+					dangling += 1
+	copy.free()
+	_check(dangling == 0, "every switch, socket and part in '%s' reaches what it works" % id)
 	main.queue_free()
 	get_tree().paused = false
 	PlayerProfile.current_level = saved

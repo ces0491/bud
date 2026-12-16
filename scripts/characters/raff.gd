@@ -3,7 +3,9 @@ extends PlayableCharacter
 ## Raff, the scavenger. Twelve, and used to working alone, salvaging whatever
 ## the Stormfair leaves behind. Oversized flight jacket with a popped
 ## shearling collar, a long orange scarf, and a salvaged brass gauntlet on his
-## right arm. The gauntlet is his signature move: a heavy punch.
+## right arm. The gauntlet is his signature move: a heavy punch. With the high
+## striker's weight bolted on (the "slam" part), punching in mid-air slams him
+## straight down onto whatever's below.
 
 const SKIN := Color(0.8, 0.57, 0.42)
 const PLASTER := Color(0.95, 0.82, 0.66)
@@ -30,6 +32,11 @@ const MOUTH := Color(0.22, 0.07, 0.08)
 const MODEL := preload("res://models/raff.glb")
 ## How far in front of Raff the punch lands, in metres.
 const PUNCH_REACH := 0.9
+## How long the slam hangs at the top before the drop, and how fast it drops.
+const SLAM_HOLD := 0.14
+const SLAM_SPEED := 24.0
+## How far from where a slam lands it still knocks things, in metres.
+const SLAM_REACH := 1.6
 const FIDGETS: Array[String] = ["flex", "neck", "look"]
 ## Expressions: brow offset (y) and tilt for each brow, eye openness, mouth
 ## shape, and whether the eyes are crosses (knocked out).
@@ -67,6 +74,7 @@ var _mouths := {}
 var _scarf: Array = []  # Array of Array[Node3D], one per tail, root first
 var _stars: Node3D
 var _vent_mat: StandardMaterial3D
+var _weight: Node3D
 
 var _run_phase := 0.0
 var _vent := 0.4
@@ -84,13 +92,65 @@ var _punch_landed := false
 func _physics_process(delta: float) -> void:
 	super(delta)
 	if player_controlled and not frozen and Input.is_action_just_pressed("ability"):
-		signature()
+		if can_slam() and not is_on_floor():
+			slam()
+		else:
+			signature()
 
 
 func signature() -> void:
 	if action == "signature":
 		return
 	play_action("signature", 0.75)
+
+
+func can_slam() -> bool:
+	return has_part("slam")
+
+
+func current_ability_label() -> String:
+	if can_slam() and not is_on_floor():
+		return "SLAM"
+	return ability_label
+
+
+func _on_parts_changed() -> void:
+	if _weight:
+		_weight.visible = can_slam()
+
+
+## Hangs a moment at the top, then drops straight down; landing knocks
+## whatever is close (see _on_dive_landed()).
+func slam() -> void:
+	if not can_slam() or dive_speed > 0.0 or is_on_floor():
+		return
+	air_hold = SLAM_HOLD
+	dive_speed = SLAM_SPEED
+	play_action("slam", 3.0)
+	_sfx("whoosh")
+
+
+## The slam lands. Anything in the "slammable" group within its slam_radius
+## gets slammed(self), and anything punchable within SLAM_REACH gets
+## punched(self). A slammable node has a `slam_radius` property and
+## `slam_target()` and `slammed(by)` methods; CrackedBoards and SlamPlate are
+## the two so far.
+func _on_dive_landed() -> void:
+	play_action("slam_land", 0.5)
+	var at := global_position
+	Fx.ring_pop(self, at + Vector3.UP * 0.05, VENT_GLOW, SLAM_REACH * 2.0)
+	Fx.dust(self, at, 18, true)
+	Fx.sparkle(self, at + Vector3.UP * 0.2, VENT_GLOW, 14)
+	Sfx.play("smash", 0.7, 0.0, 0.0)
+	Sfx.play("land", 0.6, 0.0, 0.0)
+	for n: Node in get_tree().get_nodes_in_group("slammable"):
+		var target: Vector3 = n.call("slam_target")
+		if target.distance_to(at) <= float(n.get("slam_radius")):
+			n.call("slammed", self)
+	for n: Node in get_tree().get_nodes_in_group("punchable"):
+		var target: Vector3 = n.call("punch_target")
+		if target.distance_to(at + Vector3.UP * 0.5) <= SLAM_REACH:
+			n.call("punched", self)
 
 
 ## Calls punched(self) on every node in the "punchable" group whose strike
@@ -172,6 +232,15 @@ func _build_visual(root: Node3D) -> void:
 	# The face pieces sit just off the skin, so they don't cast shadows.
 	for node: MeshInstance3D in _eye_meshes + _xeyes + _mouths.values() + [_rig.mesh("face_mesh")]:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# The high striker's weight, bolted along the back of the gauntlet once he
+	# has it. The gauge is on the front and the pistons run down the outside.
+	_weight = _pivot(_el_r, Vector3(0, -0.13, -0.165))
+	_part(_weight, Toon.cylinder(0.062, 0.062, 0.15), Toon.metal(GUNMETAL.darkened(0.25), 0.6), Vector3.ZERO)
+	_part(_weight, Toon.cylinder(0.064, 0.064, 0.045), Toon.cloth(Color(0.72, 0.18, 0.17), 0.1), Vector3.ZERO)
+	for y: float in [-0.07, 0.07]:
+		_part(_weight, Toon.cylinder(0.066, 0.066, 0.016), m["brass"], Vector3(0, y, 0))
+	_weight.visible = can_slam()
 
 	# Stars that circle his head when he's knocked out.
 	_stars = _pivot(_head, Vector3(0, 0.5, 0))
@@ -255,6 +324,45 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 		else:
 			expr = "smirk"
 			vent = 1.0
+	elif action == "slam":
+		k = 1.0 - exp(-22.0 * delta)
+		expr = "effort"
+		vent = 2.5
+		scarf_lift = 1.0
+		if air_hold > 0.0:
+			# Tucked at the top, gauntlet raised.
+			hip_l = Vector3(-1.3, 0, 0.1)
+			knee_l = Vector3(1.8, 0, 0)
+			hip_r = Vector3(-1.1, 0, -0.1)
+			knee_r = Vector3(1.6, 0, 0)
+			sh_r = Vector3(-2.9, 0, -0.25)
+			el_r = Vector3(-0.9, 0, 0)
+			sh_l = Vector3(-0.6, 0, 0.9)
+			lean = -0.1
+		else:
+			# Dropping, gauntlet first.
+			hip_l = Vector3(-0.9, 0, 0.1)
+			knee_l = Vector3(1.2, 0, 0)
+			hip_r = Vector3(-0.6, 0, -0.1)
+			knee_r = Vector3(1.0, 0, 0)
+			sh_r = Vector3(-0.35, 0, -0.05)
+			el_r = Vector3(0, 0, 0)
+			sh_l = Vector3(-0.2, 0, 1.3)
+			lean = 0.3
+	elif action == "slam_land":
+		# Down on one knee, gauntlet planted.
+		expr = "smug" if action_time > 0.25 else "effort"
+		vent = 2.0
+		body_y = -0.3
+		lean = 0.45
+		hip_l = Vector3(-1.2, 0, 0.12)
+		knee_l = Vector3(1.4, 0, 0)
+		hip_r = Vector3(0.2, 0, -0.12)
+		knee_r = Vector3(1.6, 0, 0)
+		sh_r = Vector3(-0.55, 0, -0.1)
+		el_r = Vector3(-0.1, 0, 0)
+		sh_l = Vector3(0.3, 0, 0.6)
+		el_l = Vector3(-0.8, 0, 0)
 	elif action == "victory":
 		var a := action_time
 		expr = "grin"

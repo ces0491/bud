@@ -4,7 +4,7 @@ A 3D co-op platformer for all ages, made with **Godot 4.7** (Mobile renderer). R
 scavenger with a brass gauntlet, and Bud, a robot dog who ran away from a travelling sky carnival
 called the Stormfair, work through levels that need both of them. You swap between them to solve
 puzzles. The Stormfair's ringmaster, the Barker, kept some of Bud's parts, and each one Bud gets back
-restores an ability.
+restores an ability. Raff's gauntlet picks up a ground slam on the way.
 
 Everything in the game (characters, levels, effects, sound effects and music) is built in code from
 simple shapes and synthesised audio. There are two exceptions:
@@ -52,7 +52,7 @@ puts `fonts/OFL.txt` in the build alongside the font.
 | Move | WASD / arrows | Left stick | Floating joystick (left side) |
 | Jump (hold to hover as Bud) | Space | A / Cross | JUMP |
 | Swap Raff / Bud | Tab, C | Y / Triangle, RB | SWAP |
-| Ability: punch (Raff), scan or plug in (Bud) | X, Shift | X / Square | PUNCH / SCAN / PLUG |
+| Ability: punch, or slam in mid-air (Raff); scan, plug in, or hold to wind the spring (Bud) | X, Shift | X / Square | PUNCH / SLAM / SCAN / PLUG / SPRING |
 | Camera | Q / E / R / F, right-mouse drag | Right stick | Drag on right side |
 | Pause | Escape | Start | II button |
 
@@ -79,6 +79,7 @@ scenes/
   dev/level_tour.tscn      Saves review stills of each level
   levels/playground.tscn   Level 1: Lantern Rock
   levels/workshop.tscn     Level 2: The Engine Yard
+  levels/midway.tscn       Level 3: The Midway
 scripts/
   autoload/                Global singletons (see below)
   characters/              PlayableCharacter base, Raff, Bud, BudScreen, ModelRig
@@ -111,10 +112,10 @@ shaders/
 | Name | Purpose |
 | --- | --- |
 | `GameInput` | Registers all input actions |
-| `PlayerProfile` | Current level, per-level progress and Bud's parts. Saved to `user://profile.cfg` |
+| `PlayerProfile` | Current level, per-level progress and the parts found. Saved to `user://profile.cfg` |
 | `Settings` | Music / SFX volume and audio buses. Saved to `user://settings.cfg`. Must load before `Sfx` and `Music` |
 | `Sfx` | Synthesised sound effects: `Sfx.play("jump")` |
-| `Music` | Synthesised background music (one swung minor-key tune in three arrangements), generated on a worker thread: `Music.play("level")` |
+| `Music` | Synthesised background music (one swung minor-key tune in four arrangements), generated on a worker thread: `Music.play("level")` |
 
 Save data lives in `user://`, so it is per device and not part of the repo.
 
@@ -123,24 +124,32 @@ Save data lives in `user://`, so it is per device and not part of the repo.
 - **`PlayableCharacter`** (`scripts/characters/playable_character.gd`): shared movement (coyote time,
   jump buffer, short hops, hover), follow AI for the partner you aren't controlling, blob shadow, dust
   and sounds. If the partner can't follow, it **waits** (it never teleports past puzzles) and the HUD
-  hints you to swap and fetch it. `Raff` and `Bud` build their looks in `_build_visual()` and animate
-  in `_animate()`.
+  hints you to swap and fetch it. `air_hold` and `dive_speed` drive a straight drop (Raff's slam) and
+  call `_on_dive_landed()` when it lands. `Raff` and `Bud` build their looks in `_build_visual()` and
+  animate in `_animate()`.
 - **Raff** can double-jump. His Ability is a gauntlet punch, which breaks scrap crates and rings high
   strikers. Anything punchable joins the `punchable` group and has `punch_radius`, `punch_target()` and
-  `punched(by)`.
+  `punched(by)`. With the striker weight bolted on, the Ability in mid-air slams him straight down;
+  where he lands, anything in the `slammable` group (`slam_radius`, `slam_target()`, `slammed(by)`) is
+  set off and anything punchable beside him is punched.
 - **Bud** is small (fits 0.9 m tunnels) and **scans**. His Ability is a radar sweep that reveals
-  hidden gears in range, or shows a trail of sparks toward one of his parts or a hidden gear further
-  off. Following along, he picks up hidden gears close by on his own. With his jets back he hovers
-  while Jump is held, and with his tail plug back the Ability plugs him into a socket in reach
-  (`socket_in_reach()`); he stays put, powering it, until he's walked away. He's built from scrap: a
-  lunchbox body, an old TV for a head whose face is drawn on a 32x24 pixel screen (`BudScreen`), a
-  radar-dish ear, one spring leg and a cable tail with a plug.
-- **Bud's parts:** `Parts.LIST` names each part, the level it's in, and the text for its card, the
-  Barker's reply and the locked-goal hint. `PlayerProfile` saves the ones found. Characters start with
-  every part; `main.gd` calls `apply_parts()` with the profile's at level start and on each pickup,
-  and Bud turns his abilities and his cans and tail meshes on or off to match. A level's goal stays
-  locked until its part is found, and a part already in the profile is removed from the level. Run
-  the game with `-- --all-parts` to have every part without saving any.
+  hidden gears in range, or shows a trail of sparks toward a part or a hidden gear further off.
+  Following along, he picks up hidden gears close by on his own. With his jets back he hovers while
+  Jump is held, and with his tail plug back the Ability plugs him into a socket in reach
+  (`socket_in_reach()`); he stays put, powering it, until he's walked away. With his spring back,
+  holding the Ability winds it while he crouches, and letting go jumps him: the longer the wind, the
+  higher the jump, and a full wind clears more than Raff's double jump. A tap still scans. Until then
+  a rusty pipe stands in for that leg. He's built from scrap: a lunchbox body, an old TV for a head
+  whose face is drawn on a 32x24 pixel screen (`BudScreen`), a radar-dish ear, one spring leg and a
+  cable tail with a plug.
+- **Parts:** `Parts.LIST` names each part, whose it is (`who`: Bud, or Raff's gauntlet), the level
+  it's in, and the text for its card, the Barker's reply and the locked-goal hint. `PlayerProfile`
+  saves the ones found. Characters start with every part; `main.gd` calls `apply_parts()` with the
+  profile's at level start and on each pickup, and the characters turn their abilities and the
+  matching meshes on or off: Bud's cans, tail, and spring or peg, and the weight on Raff's gauntlet.
+  A level's goal stays locked until its parts are found, and a part already in the profile is removed
+  from the level, shutting down any ride it ran. Run the game with `-- --all-parts` to have every part
+  without saving any.
 - **The Barker** talks over Bud's screen: a hint zone with `from_barker` set shows its text in the
   broadcast banner (`GameHUD.show_broadcast()`), and Bud's screen shows the Barker's top hat while it's
   up.
@@ -149,7 +158,8 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   and the rig copies their poses onto the skeleton every frame. Each character swaps the model's
   materials for its own by material name, so colours are set in its script. Bud's `BudScreen` hangs
   on the model's `screen` joint, his jet flames are mesh objects shown only while he hovers, and his
-  cans and tail are mesh objects of their own so they can stay off until he has those parts back.
+  cans, tail, spring and the peg that stands in for it are mesh objects of their own, so each can be
+  shown or hidden to match his parts.
 - **Actions and faces:** `PlayableCharacter.play_action()` runs a timed action (`signature()`,
   `victory()`, `knock_out()`) that `_animate()` reads from `action` and `action_time`.
   `expression_override` forces a face and `hold_still` stops idle fidgets. With `puppet` set, movement
@@ -174,8 +184,9 @@ godot --path . --fixed-fps 30 --resolution 1280x720 res://scenes/dev/showcase.ts
 ## Mechanics test and level tour
 
 `scenes/dev/mechanics_test.tscn` builds each level piece on a test floor, drives Raff and Bud as
-puppets and checks the outcome, then loads each level, counts its gears, checks that its switches
-and sockets reach their targets, and checks that each of Bud's parts is in its level. It prints one
+puppets and checks the outcome, then loads each level, counts its gears, checks on a fresh copy
+that its switches, sockets and parts reach what they work (`targets`, and `stops` on parts), and
+checks that each part is in its level. It prints one
 line per check and exits with code 1 if any fail, including when a script error cuts a check
 short:
 
@@ -214,9 +225,12 @@ Each script holds its character's joint positions, meshes and skinning. The shap
 | `appear_group.gd` | Node3D | Children stay hidden until `activate()`, then pop up one by one |
 | `paw_switch.gd` | Area3D | Paw plate that only Bud can press, while the player controls him. Calls `activate()` on `targets` |
 | `power_socket.gd` | StaticBody3D | Socket for Bud's tail plug, facing local +Z. Calls `activate()` on `targets` when he plugs in and `deactivate()` when he pulls out |
-| `bud_part.gd` | Area3D | One of Bud's parts (`part_id`) under a beam of light. Either character picks it up |
+| `bud_part.gd` | Area3D | A part (`part_id`) under a beam of light. Either character picks it up. `hidden_until_activated` keeps it out of sight until `activate()` drops it in; taking it calls `deactivate()` on the rides in `stops` |
 | `scrap_crate.gd` | StaticBody3D | Solid until Raff punches it. Put a gear inside for a reward |
 | `high_striker.gd` | StaticBody3D | Raff's punch rings the bell and calls `activate()` on `targets` |
+| `cracked_boards.gd` | StaticBody3D | Rotten boards (`slammable`). Raff's slam breaks them, then calls `activate()` on `targets` |
+| `slam_plate.gd` | StaticBody3D | Strength-test plate (`slammable`). Raff's slam presses it for good and calls `activate()` on `targets` |
+| `carousel.gd` | AnimatableBody3D | Carousel that carries whoever stands on its deck, open above the deck so the camera can follow. `deactivate()` winds it down |
 | `gate.gd` | StaticBody3D | Iron portcullis. Opens after `switches_needed` `activate()` calls |
 | `gear.gd` | Area3D | Collectible. `hidden = true` keeps it invisible until Bud's scan finds it |
 | `bounce_pad.gd` | Area3D | Carnival drum that throws characters upward |
@@ -235,15 +249,15 @@ Characters use physics **layer 2**; the world uses **layer 1**. Gameplay areas u
      `respawn_zone.gd` (characters also respawn when they fall below `kill_height = -15`).
 2. Fill in its entry in `Levels.LIST` in `scripts/levels.gd` (`id`, `name`, `scene`, `music`, `color`,
    `story` and `tip`), or add one. Levels unlock in list order.
-3. If the level gives one of Bud's parts back, add the part to `Parts.LIST` with this level's id, put
-   a `bud_part.gd` node in the scene with its `part_id`, and give `_build_<id>()` in `bud_part.gd` a
-   look for it. The goal stays locked until the part is found.
-4. Optional: add an arrangement to `ARRANGEMENTS` in `scripts/autoload/music.gd` and to the list in
-   `_generate_all()`, then reference its name in `music`.
+3. If the level gives a part back, add the part to `Parts.LIST` with this level's id and whose it is,
+   put a `bud_part.gd` node in the scene with its `part_id`, and give `_build_<id>()` in
+   `bud_part.gd` a look for it. The goal stays locked until the level's parts are found.
+4. Optional: add an arrangement to `ARRANGEMENTS` in `scripts/autoload/music.gd`, then reference its
+   name in `music`.
 5. Optional: add camera spots for it to `VIEWS` in `scripts/dev/level_tour.gd`.
 
-Levels 3 to 8 (The Midway, The Hall of Mirrors, The Ghost Train, The Big Wheel, The Rigging and
-The Big Top) are already in the list with an empty `scene` ("Coming soon").
+Levels 4 to 8 (The Hall of Mirrors, The Ghost Train, The Big Wheel, The Rigging and The Big Top) are
+already in the list with an empty `scene` ("Coming soon").
 
 ## Conventions
 

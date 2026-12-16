@@ -8,8 +8,9 @@ modelkit.py holds the shapes, skinning and export, and its docstring explains
 the conventions. The joints below are the pivots bud.gd animates. His legs,
 ears and plug are rigid; the hose neck and the cable tail blend between bones
 so they bend smoothly. The glowing jets are separate objects so the game can
-show them only while he hovers, and the cans and the tail are separate objects
-so it can leave them off until he gets those parts back. His face is drawn by
+show them only while he hovers, and the cans, the tail and the spring are
+separate objects so it can leave them off until he gets those parts back. The
+peg is what stands in for the spring until then. His face is drawn by
 BudScreen on a quad that the game hangs on the "screen" joint, inside the bezel
 built here.
 """
@@ -227,9 +228,12 @@ def build_legs():
 
         add("body", ellipsoid(hip, (0.05, 0.05, 0.05), "chrome", lat=12, lon=20), name)
         if name == SPRING_LEG:
-            add("body", disc(at(-0.045), 0.045, 0.016, "iron", (0, 1, 0)), name)
-            add("body", helix(at(-0.155), 0.036, 0.011, 5.5, 0.2, "chrome"), name)
-            add("body", disc(at(-0.265), 0.045, 0.016, "iron", (0, 1, 0)), name)
+            add("spring", disc(at(-0.045), 0.045, 0.016, "iron", (0, 1, 0)), name)
+            add("spring", helix(at(-0.155), 0.036, 0.011, 5.5, 0.2, "chrome"), name)
+            add("spring", disc(at(-0.265), 0.045, 0.016, "iron", (0, 1, 0)), name)
+            # Until he has the spring back: a length of rusty pipe, taped on.
+            add("peg", lathe([(0, -0.03), (0.02, -0.03), (0.02, -0.265), (0, -0.265)], hip, "rust", sides=14), name)
+            add("peg", lathe([(0, -0.1), (0.023, -0.1), (0.023, -0.135), (0, -0.135)], hip, "cream", sides=14), name)
         else:
             # Piston: an iron sleeve over a chrome rod.
             sleeve = [(0, -0.02), (0.04, -0.02), (0.044, -0.03), (0.044, -0.06), (0.041, -0.063), (0.041, -0.068),

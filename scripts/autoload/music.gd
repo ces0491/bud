@@ -1,10 +1,11 @@
 extends Node
 ## Background music, composed and synthesised in code at startup on a
 ## background thread, so the game never stalls. One minor-key tune with swung
-## eighths, in three arrangements:
+## eighths, in four arrangements:
 ##   "menu"     - calliope, organ and walking bass, no drums (title screen)
 ##   "level"    - calliope lead, organ stabs, walking bass and brushed drums
 ##   "workshop" - a fourth higher and faster, with an organ lead
+##   "midway"   - a tone lower and slower, with a heavier swing
 ## Usage: Music.play("level")
 
 const RATE := 16000
@@ -51,6 +52,7 @@ const ARRANGEMENTS := {
 	"menu": {"bpm": 100.0, "swing": 0.62, "transpose": 0, "lead": "calliope", "lead_vol": 0.09, "drums": false, "comp": "pad"},
 	"level": {"bpm": 128.0, "swing": 0.64, "transpose": 0, "lead": "calliope", "lead_vol": 0.13, "drums": true, "comp": "stabs"},
 	"workshop": {"bpm": 140.0, "swing": 0.64, "transpose": 5, "lead": "organ", "lead_vol": 0.1, "drums": true, "comp": "stabs"},
+	"midway": {"bpm": 118.0, "swing": 0.66, "transpose": -2, "lead": "calliope", "lead_vol": 0.12, "drums": true, "comp": "stabs"},
 }
 
 @export var volume_db := -14.0
@@ -115,8 +117,9 @@ func _start(track: String) -> void:
 
 
 func _generate_all() -> void:
-	# The menu goes first, since the title screen asks for it straight away.
-	for track: String in ["menu", "level", "workshop"]:
+	# In the order ARRANGEMENTS lists them: the menu first, since the title
+	# screen asks for it straight away.
+	for track: String in ARRANGEMENTS:
 		var stream := _compose(ARRANGEMENTS[track])
 		_on_track_ready.call_deferred(track, stream)
 

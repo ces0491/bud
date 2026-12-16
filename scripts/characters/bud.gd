@@ -5,8 +5,10 @@ extends PlayableCharacter
 ## body, an old TV for a head, a radar-dish ear, a spring for one back leg and
 ## a frayed cable for a tail. Small and quick, he fits through tiny gaps and
 ## scans for hidden gears. The Barker kept some of his parts (see Parts):
-## with his soup-can jets back he hovers while Jump is held, and with his tail
-## plug back he can plug into a socket to power whatever it runs.
+## with his soup-can jets back he hovers while Jump is held, with his tail
+## plug back he can plug into a socket to power whatever it runs, and with his
+## spring back, holding the ability button winds it for a high jump. Until
+## then a length of pipe stands in for the spring.
 
 const PAINT := Color(0.72, 0.2, 0.17)
 const CREAM := Color(0.93, 0.86, 0.7)
@@ -28,6 +30,15 @@ const AUTO_SCAN_RADIUS := 3.5
 ## How far from a socket's plug point Bud can be and still plug in.
 const PLUG_REACH := 1.6
 const FIDGETS: Array[String] = ["scratch", "chase", "glitch"]
+## Holding the ability button longer than this winds the spring instead of
+## scanning.
+const WIND_TAP := 0.16
+## Seconds of winding past WIND_TAP for a full-height spring jump.
+const WIND_FULL := 0.55
+## Spring jump speeds with the least and the most winding. With gravity at 24
+## they rise about 1.7 m and 3.8 m; Raff's jump and air jump reach about 2.9 m.
+const SPRING_MIN := 9.0
+const SPRING_MAX := 13.5
 
 var _rig: ModelRig
 var _body: Node3D
@@ -69,6 +80,11 @@ var _scan_cooldown := 0.0
 var _auto_scan_timer := 0.0
 var _cans_mesh: MeshInstance3D
 var _tail_mesh: MeshInstance3D
+var _spring_mesh: MeshInstance3D
+var _peg_mesh: MeshInstance3D
+var _winding := false
+var _wind := 0.0
+var _wind_click := 0.0
 ## Where the plug sits at rest, in the visual's space (forward is +Z).
 var _plug_rest := Vector3.ZERO
 var _socket: PowerSocket
@@ -88,7 +104,9 @@ func _physics_process(delta: float) -> void:
 	if player_controlled:
 		if Input.is_action_just_pressed("ability"):
 			use_ability()
+		_update_wind(delta)
 	else:
+		_winding = false
 		# Following along, Bud's dish picks up hidden gears by itself.
 		_auto_scan_timer -= delta
 		if _auto_scan_timer <= 0.0:
@@ -106,7 +124,9 @@ func signature() -> void:
 
 
 ## The ability button: unplugs if he's plugged in, plugs into a socket in
-## reach, and otherwise scans.
+## reach, starts winding the spring if he has it and is standing, and
+## otherwise scans. A wound spring that's let go quickly scans instead (see
+## _update_wind()).
 func use_ability() -> void:
 	if _socket != null:
 		unplug()
@@ -114,6 +134,10 @@ func use_ability() -> void:
 	var socket := socket_in_reach()
 	if socket != null:
 		plug_into(socket)
+	elif can_spring() and is_on_floor():
+		_winding = true
+		_wind = 0.0
+		_wind_click = 0.0
 	else:
 		scan()
 
@@ -123,7 +147,65 @@ func current_ability_label() -> String:
 		return "UNPLUG"
 	if socket_in_reach() != null:
 		return "PLUG"
+	if _winding and _wind >= WIND_TAP:
+		return "SPRING"
 	return ability_label
+
+
+func can_spring() -> bool:
+	return has_part("spring")
+
+
+## How far the spring is wound, from 0 to 1, or -1 when it isn't being wound.
+func wind_amount() -> float:
+	if not _winding or _wind < WIND_TAP:
+		return -1.0
+	return clampf((_wind - WIND_TAP) / WIND_FULL, 0.0, 1.0)
+
+
+## Launches him off the spring: `charge` 0 is the smallest spring jump and 1
+## the highest. A full charge turns him over on the way up.
+func spring_jump(charge: float) -> void:
+	if not can_spring():
+		return
+	charge = clampf(charge, 0.0, 1.0)
+	_winding = false
+	bounce(lerpf(SPRING_MIN, SPRING_MAX, charge))
+	if charge < 1.0:
+		_spin = 0.0
+	Sfx.play("boing", lerpf(0.75, 1.15, charge), 0.0, 0.0)
+	Fx.dust(self, global_position, 8 + int(charge * 10.0), true)
+
+
+## Winding while the button is held; letting go jumps, or scans if it was
+## only a tap. Leaving the ground or being plugged in drops the wind.
+func _update_wind(delta: float) -> void:
+	if not _winding:
+		return
+	if not is_on_floor() or anchored or not can_spring():
+		_winding = false
+		return
+	_wind += delta
+	if Input.is_action_pressed("ability"):
+		var w := wind_amount()
+		if w >= 0.0:
+			_wind_click -= delta
+			if _wind_click <= 0.0 and w < 1.0:
+				_wind_click = 0.09
+				Sfx.play("click", 0.8 + w * 0.8, -6.0, 0.0)
+		return
+	var charge := wind_amount()
+	_winding = false
+	if charge < 0.0:
+		scan()
+	else:
+		spring_jump(charge)
+
+
+## Creeps while winding, so he can still turn to aim.
+func _get_player_move() -> Vector3:
+	var move := super()
+	return move * 0.2 if _winding else move
 
 
 func _on_parts_changed() -> void:
@@ -135,6 +217,11 @@ func _on_parts_changed() -> void:
 		_tail_mesh.visible = plug
 	if not plug:
 		unplug()
+	if _spring_mesh:
+		_spring_mesh.visible = can_spring()
+		_peg_mesh.visible = not can_spring()
+	if not can_spring():
+		_winding = false
 
 
 # --- Sockets -------------------------------------------------------------------
@@ -198,6 +285,7 @@ func _teleport_to_partner() -> void:
 
 func _respawn() -> void:
 	unplug()
+	_winding = false
 	super()
 
 
@@ -319,6 +407,9 @@ func _build_visual(root: Node3D) -> void:
 
 	_cans_mesh = _rig.mesh("cans_mesh")
 	_tail_mesh = _rig.mesh("tail_mesh")
+	_spring_mesh = _rig.mesh("spring_mesh")
+	_peg_mesh = _rig.mesh("peg_mesh")
+	_peg_mesh.visible = false
 	_plug_rest = root.to_local(_plug.global_position)
 
 	_screen = BudScreen.new()
@@ -532,6 +623,28 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 		_idle_time = 0.0
 		if action == "":
 			_look_target = Vector2.ZERO
+
+	var wound := wind_amount()
+	if wound >= 0.0 and grounded:
+		# Winding the spring: rump down on the coiled leg, trembling more the
+		# tighter it gets.
+		var shake := sin(anim_time * 60.0) * 0.03 * wound
+		pivot_z = 0.15
+		pitch = -0.12 - 0.22 * wound + shake
+		lift = -0.03 * wound
+		legs[0] = Vector3(-0.2, 0, 0)
+		legs[1] = Vector3(-0.2, 0, 0)
+		legs[2] = Vector3(-0.35 * wound, 0, 0.05)
+		legs[3] = Vector3(-0.5 - 0.3 * wound, 0, -0.05)
+		spring = 0.85 - 0.4 * wound
+		ear = 0.2
+		tail_lift = 1.0
+		wag_size = 0.1
+		face = "wide" if wound >= 1.0 else "angry"
+
+	if not can_spring():
+		# The pipe standing in for the spring doesn't give.
+		spring = 1.0
 
 	if _socket != null:
 		# Plugged in: the cable held out straight into the socket, a bolt on

@@ -26,6 +26,18 @@ const VIEWS := {
 		["far_end", Vector3(-8.0, 8.0, -18.0), Vector3(0, 1, -30)],
 		["back_room", Vector3(-3.0, 3.2, -43.5), Vector3(1.0, 0.8, -37.0)],
 	],
+	"midway": [
+		["start", Vector3(0, 3.2, 10.5), Vector3(0, 1.0, 0)],
+		["avenue", Vector3(6.0, 6.0, 2.0), Vector3(-1, 0.5, -9)],
+		["striker", Vector3(0.5, 2.6, -3.5), Vector3(-4.2, 1.5, -7.0)],
+		["gate", Vector3(5.0, 4.5, -6.5), Vector3(0, 1.5, -15)],
+		["carousel", Vector3(8.0, 6.5, -14.5), Vector3(0, 1.5, -24.5)],
+		["carousel_close", Vector3(3.5, 3.5, -18.0), Vector3(0, 2.0, -24.5)],
+		["bandstand", Vector3(-6.0, 7.0, -23.0), Vector3(1, 3.4, -36)],
+		["booth", Vector3(-2.0, 7.5, -33.0), Vector3(3.6, 6.5, -40.5)],
+		["goal", Vector3(-3.0, 7.5, -48.5), Vector3(0, 4, -55)],
+		["horizon", Vector3(0, 8.0, -40.0), Vector3(20, 0, -150)],
+	],
 }
 
 var _camera: Camera3D

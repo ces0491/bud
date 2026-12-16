@@ -1,18 +1,25 @@
 @tool
 class_name BudPart
 extends Area3D
-## One of Bud's missing parts (see Parts), turning slowly under a beam of
-## light so it can be spotted from a distance. Either character can pick it
-## up; the game scene records it, gives Bud the ability back and shows its
-## card. The game scene removes it when the profile already has the part.
+## One of the parts the levels give back (see Parts): one of Bud's, or a
+## piece for Raff's gauntlet. It turns slowly under a beam of light so it can
+## be spotted from a distance. Either character can pick it up; the game
+## scene records it, gives the ability back and shows its card. The game
+## scene removes it when the profile already has the part.
 
 signal collected(part_id: String, by: PlayableCharacter)
 
-@export_enum("jets", "plug") var part_id := "jets":
+@export_enum("jets", "plug", "slam", "spring") var part_id := "jets":
 	set(value):
 		part_id = value
 		if is_inside_tree():
 			_build()
+## Starts out of sight, and drops into place when something calls
+## activate(), such as a high striker ringing.
+@export var hidden_until_activated := false
+## Rides this part was running. Taking it calls deactivate() on each of them,
+## and they stay stopped on later visits.
+@export var stops: Array[NodePath] = []
 
 const BEAM_HEIGHT := 7.0
 
@@ -36,8 +43,38 @@ func _ready() -> void:
 	cs.shape = shape
 	add_child(cs)
 	_build()
-	if not Engine.is_editor_hint():
-		body_entered.connect(_on_body_entered)
+	if Engine.is_editor_hint():
+		return
+	body_entered.connect(_on_body_entered)
+	if hidden_until_activated:
+		visible = false
+		monitoring = false
+
+
+## Drops the part in from above, for a part that starts hidden.
+func activate() -> void:
+	if visible or _taken:
+		return
+	visible = true
+	var rest := _root.position
+	_root.position.y += 2.5
+	var tw := create_tween()
+	tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(_root, "position", rest, 0.6).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func() -> void:
+		monitoring = true
+		Fx.dust(self, global_position + Vector3.DOWN * 0.4, 8, true)
+	)
+	Sfx.play("pop", 0.8, 0.0, 0.0)
+
+
+## Stops the rides in `stops`: slowly when the part is taken, at once when
+## the level loads with the part already found.
+func stop_rides(instant: bool) -> void:
+	for path in stops:
+		var ride := get_node_or_null(path)
+		if ride and ride.has_method("deactivate"):
+			ride.call("deactivate", instant)
 
 
 func _build() -> void:
@@ -52,6 +89,10 @@ func _build() -> void:
 			_build_jets()
 		"plug":
 			_build_plug()
+		"slam":
+			_build_slam()
+		"spring":
+			_build_spring()
 	_beam = MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.42
@@ -129,6 +170,44 @@ func _build_plug() -> void:
 		_mesh(Toon.rounded_box(Vector3(0.1, 0.04, 0.018), 0.006, 2), brass, Vector3(-0.19, 0.2, z))
 
 
+## The high striker's iron weight, with a lug on top to bolt it on by.
+func _build_slam() -> void:
+	var iron := Toon.make(Palette.IRON, 0.15, 0.35, 0.6)
+	var brass := Toon.make(Palette.BRASS, 0.3, 0.4, 0.9)
+	var red := Toon.make(Palette.RED, 0.15)
+	_mesh(Toon.rounded_cylinder(0.22, 0.3, 0.05, 24, 2), iron, Vector3.ZERO)
+	_mesh(Toon.cylinder(0.226, 0.226, 0.07), red, Vector3(0, 0.02, 0))
+	_mesh(Toon.cylinder(0.228, 0.228, 0.02), brass, Vector3(0, 0.07, 0))
+	_mesh(Toon.cylinder(0.228, 0.228, 0.02), brass, Vector3(0, -0.03, 0))
+	var lug := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.05
+	ring.outer_radius = 0.085
+	lug.mesh = ring
+	lug.material_override = brass
+	lug.position = Vector3(0, 0.22, 0)
+	lug.rotation = Vector3(PI / 2, 0, 0)
+	_root.add_child(lug)
+
+
+## His back-leg spring, a good deal over life size, capped with iron plates.
+func _build_spring() -> void:
+	var chrome := Toon.make(Color(0.78, 0.8, 0.86), 0.15, 0.4, 0.9)
+	var iron := Toon.make(Palette.IRON, 0.1)
+	for i in 6:
+		var coil := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.13
+		torus.outer_radius = 0.17
+		coil.mesh = torus
+		coil.material_override = chrome
+		coil.position.y = -0.2 + i * 0.08
+		coil.rotation.x = 0.16 if i % 2 == 0 else -0.16
+		_root.add_child(coil)
+	_mesh(Toon.rounded_cylinder(0.19, 0.05, 0.015, 24, 2), iron, Vector3(0, -0.27, 0))
+	_mesh(Toon.rounded_cylinder(0.19, 0.05, 0.015, 24, 2), iron, Vector3(0, 0.27, 0))
+
+
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
@@ -139,7 +218,7 @@ func _mesh(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO)
 
 
 func _physics_process(delta: float) -> void:
-	if _taken:
+	if _taken or not visible:
 		return
 	_time += delta
 	_root.rotation.y += 1.2 * delta
@@ -157,6 +236,7 @@ func _on_body_entered(body: Node3D) -> void:
 	remove_from_group("bud_parts")
 	set_deferred("monitoring", false)
 	collected.emit(part_id, body as PlayableCharacter)
+	stop_rides(false)
 	Sfx.play("part", 1.0, 0.0, 0.0)
 	Fx.sparkle(self, _root.global_position, Palette.GLOW_TEAL, 30)
 	Fx.ring_pop(self, _root.global_position, Palette.BULB, 2.4)
