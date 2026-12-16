@@ -153,10 +153,12 @@ func _level_card(i: int) -> Control:
 
 	if playable:
 		var stars := PlayerProfile.stars_for(id)
-		var star_text := ""
+		var star_row := HBoxContainer.new()
+		star_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		star_row.add_theme_constant_override("separation", 3)
 		for s in 3:
-			star_text += "\u2605" if s < stars else "\u2606"
-		box.add_child(UiStyle.label(star_text, 26, Palette.BRASS.lightened(0.2), true))
+			star_row.add_child(StarIcon.new(28.0, Palette.BRASS.lightened(0.2), s < stars))
+		box.add_child(star_row)
 		box.add_child(UiStyle.button("Play", UiStyle.PRIMARY, UiStyle.INK, _start_level.bind(id), Vector2(140, 50), 24))
 	elif available:
 		box.add_child(UiStyle.label("Finish level %d\nto unlock" % i, 18, UiStyle.DIM))

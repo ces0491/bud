@@ -17,21 +17,16 @@ const SECONDARY := Palette.TEAL
 const MUTED := Color(0.27, 0.25, 0.38)
 const CARD := Palette.NIGHT
 const TRIM := Palette.BRASS
+## Barlow Condensed Bold (SIL Open Font License, see fonts/OFL.txt). It ships
+## with the game so every device shows the same face: browsers give Godot no
+## system fonts, so the web build can't borrow one.
+const FONT := preload("res://fonts/BarlowCondensed-Bold.ttf")
 
-static var _font: SystemFont
 static var _grabber: Texture2D
 
 
-## Condensed bold, from whichever of these the device has: Avenir Next
-## Condensed on iPad and Mac, Bahnschrift on Windows, Roboto Condensed on
-## Android.
-static func font() -> SystemFont:
-	if _font == null:
-		_font = SystemFont.new()
-		_font.font_names = PackedStringArray(["Avenir Next Condensed", "Bahnschrift", "Roboto Condensed", "Futura", "Arial Narrow", "sans-serif"])
-		_font.font_weight = 700
-		_font.font_stretch = 75
-	return _font
+static func font() -> Font:
+	return FONT
 
 
 static func label(text: String, size: int, color: Color = TEXT, outline: bool = false) -> Label:

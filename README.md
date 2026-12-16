@@ -7,9 +7,12 @@ puzzles. The Stormfair's ringmaster, the Barker, kept some of Bud's parts, and e
 restores an ability.
 
 Everything in the game (characters, levels, effects, sound effects and music) is built in code from
-simple shapes and synthesised audio. The exceptions are Raff's and Bud's models, which Blender scripts
-in `tools/blender/` build and export to `models/`. The exported files are committed, so the game
-doesn't need Blender to run.
+simple shapes and synthesised audio. There are two exceptions:
+
+- Raff's and Bud's models, which Blender scripts in `tools/blender/` build and export to `models/`.
+  The exported files are committed, so the game doesn't need Blender to run.
+- The UI font, [Barlow Condensed](https://github.com/jpt/barlow) Bold by The Barlow Project
+  Authors, in `fonts/` under the SIL Open Font License 1.1 (`fonts/OFL.txt`).
 
 ## Running it
 
@@ -36,9 +39,11 @@ python -m http.server 8060 --directory export/web
 Then open http://localhost:8060. Being single-threaded, the build needs no special server headers.
 For itch.io, zip the contents of `export/web` with `index.html` at the top level.
 
-The web build differs from the editor in three ways. It renders with the Compatibility renderer
-(WebGL 2), because the web can't run the Mobile renderer. Sounds play through the browser's Web
-Audio. And browsers give Godot no system fonts, so the UI falls back to Godot's default font.
+The web build differs from the editor in two ways. It renders with the Compatibility renderer
+(WebGL 2), because the web can't run the Mobile renderer, and sounds play through the browser's Web
+Audio. Browsers give Godot no system fonts, which is why the game ships its UI font and draws rating
+stars as shapes: a character the font lacks can't be drawn there. The preset's include filter
+puts `fonts/OFL.txt` in the build alongside the font.
 
 ## Controls
 
@@ -80,7 +85,7 @@ scripts/
   dev/                     Showcase, mechanics test and level tour scripts
   level/                   Gameplay pieces (platforms, switches, crates, gates, gears, goal...)
   level/decor/             Scenery only, no gameplay (trees, tents, lamps, clouds, the distant Stormfair...)
-  ui/                      HUD, touch controls, title, shared UiStyle
+  ui/                      HUD, touch controls, title, shared UiStyle, StarIcon
   levels.gd                Level list (order, names, scenes, music, story text)
   parts.gd                 Bud's missing parts: which level each is in, and its card and Barker lines
   palette.gd               Shared colours (dusk sky, brass, signal orange, carnival neon)
@@ -91,6 +96,7 @@ scripts/
 models/
   raff.glb, bud.glb        Skinned character models, exported by the scripts in tools/blender
 export/                    Web build output, ignored by git and by Godot
+fonts/                     Barlow Condensed Bold and its licence
 tools/                     Godot ignores this folder
   blender/modelkit.py      Shared shapes, skinning and export for the model scripts
   blender/raff.py, bud.py  Build each character's model in Blender

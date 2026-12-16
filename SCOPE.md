@@ -19,7 +19,7 @@ A short 3D platformer where you swap between Raff and Bud to get through puzzles
 
 - Exported builds other than the jam's web build: no iOS export, App Store or TestFlight, and no desktop release
 - Online or split-screen multiplayer. Co-op means one player swapping between the two characters
-- Bought or downloaded art, sound or music. Everything is made in code apart from the two character models
+- Bought or downloaded art, sound or music. Everything is made in code apart from the two character models and the UI font, Barlow Condensed (SIL Open Font License)
 - Voice acting, localisation, accounts, cloud saves, monetisation
 - Outfits and unlockables, until the rest is done
 
@@ -35,3 +35,4 @@ Ces, after playing it start to finish in Xogot on the iPad.
 
 - 2026-12-15: initial scope
 - 2026-12-16: the web build for Xogot Jam 5 added; it was out of scope with all other exported builds
+- 2026-12-16: Barlow Condensed shipped as the UI font, because the web build has no system fonts

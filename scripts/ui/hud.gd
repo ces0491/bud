@@ -317,12 +317,12 @@ func show_level_complete(gear_count: int, total: int, stars: int, next_level_nam
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 12)
 	col.add_child(star_row)
-	var star_labels: Array[Label] = []
+	var star_icons: Array[StarIcon] = []
 	for i in 3:
-		var s := UiStyle.label("\u2605", 72, Palette.BRASS.lightened(0.15) if i < stars else UiStyle.MUTED)
+		var s := StarIcon.new(72.0, Palette.BRASS.lightened(0.15) if i < stars else UiStyle.MUTED)
 		s.scale = Vector2.ZERO
 		star_row.add_child(s)
-		star_labels.append(s)
+		star_icons.append(s)
 	col.add_child(UiStyle.label("Gears found: %d / %d" % [gear_count, total], 30))
 	var verdict := "Every gear found. Bud's tail hasn't stopped going." if stars == 3 else "Bud's sure there are more out there."
 	col.add_child(UiStyle.label(verdict, 24, UiStyle.DIM))
@@ -342,8 +342,8 @@ func show_level_complete(gear_count: int, total: int, stars: int, next_level_nam
 		col.add_child(unlocked)
 
 	var tw := UiStyle.pop_in(card, shade)
-	for i in star_labels.size():
-		var s := star_labels[i]
+	for i in star_icons.size():
+		var s := star_icons[i]
 		tw.tween_callback(func() -> void:
 			s.pivot_offset = s.size * 0.5
 			if i < stars:
