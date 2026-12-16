@@ -1,6 +1,7 @@
 extends Area3D
-## Invisible box: characters that touch it pop back to their last safe spot.
-## Use it for floors you shouldn't stand on (like the workbench far below).
+## Invisible box that counts as a fall: the character you control goes back
+## to its last lantern, the partner to its last safe spot. Use it for floors
+## you shouldn't stand on (like the workbench far below).
 
 @export var size := Vector3(60, 2, 60)
 

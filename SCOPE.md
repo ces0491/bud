@@ -10,6 +10,8 @@ A short 3D platformer where you swap between Raff and Bud to get through puzzles
 - [ ] The Barker story runs from the intro to an ending in The Big Top
 - [ ] Bud's missing parts are found through the levels, each one restores an ability, and each restored ability is needed in a later level
 - [ ] Raff's gauntlet punches, ground-slams and throws Bud
+- [ ] Jeopardy in the levels: hazards and the Barker's wind-up minions knock the character you control back and scatter up to three gears, which return to where they were found unless grabbed back in time. Falling into the storm sends you back to the last checkpoint lantern. Raff scraps minions with his punch or slam, and Bud's scan jams them for a few seconds. No health, lives or game over
+- [ ] A lobby as the main menu: an animated 3D fairground at dusk with Raff and Bud, where Continue, Levels, How to play, Settings and Credits each move the camera to their own part of the fair
 - [ ] The game plays start to finish in Xogot on the iPad with no script errors and no stutter
 - [ ] On desktop, the title, game and showcase scenes run windowed with no script errors, the mechanics test passes with a check for each level piece, and the level tour has camera spots in each level
 - [ ] README and CLAUDE.md describe the game as it is
@@ -36,3 +38,4 @@ Ces, after playing it start to finish in Xogot on the iPad.
 - 2026-12-15: initial scope
 - 2026-12-16: the web build for Xogot Jam 5 added; it was out of scope with all other exported builds
 - 2026-12-16: Barlow Condensed shipped as the UI font, because the web build has no system fonts
+- 2026-12-16: jeopardy (hazards, minions, dropped gears, checkpoints) and a lobby main menu added after Ces's first playtest; health, lives and game over left out

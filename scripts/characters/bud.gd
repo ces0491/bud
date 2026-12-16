@@ -289,6 +289,11 @@ func _respawn() -> void:
 	super()
 
 
+func _before_hit() -> void:
+	unplug()
+	_winding = false
+
+
 ## The Barker's face on the screen for a while, when he talks over the
 ## fair's channel.
 func show_broadcast(seconds: float) -> void:
@@ -306,6 +311,10 @@ func scan() -> void:
 	play_action("signature", 1.2)
 	Sfx.play("scan", 1.0)
 	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, SCREEN_GLOW, SCAN_RADIUS * 2.0)
+	# The sweep scrambles the Barker's wind-ups in range for a few seconds.
+	for minion: Node3D in get_tree().get_nodes_in_group("jammable"):
+		if global_position.distance_to(minion.global_position) <= SCAN_RADIUS:
+			minion.call("jam", self)
 	var found := false
 	var nearest: Node3D = null
 	var nearest_dist := INF
@@ -468,6 +477,8 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 		if action == "ko":
 			_screen.glitch(0.5)
 			Fx.dust(self, global_position + Vector3.UP * 0.5, 8, true)
+		elif action == "hurt":
+			_screen.glitch(0.3)
 		elif action == "victory":
 			Sfx.play("bark", 1.0, 0.0, 0.08)
 
@@ -527,6 +538,18 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 			if _spark_timer <= 0.0 and has_part("plug"):
 				_spark_timer = 0.18
 				Fx.sparkle(self, _plug.global_position, Color(1.0, 0.85, 0.4), 6)
+	elif action == "hurt":
+		# Thrown back by a hit: rocked up on his back legs, screen fizzing.
+		pitch = -0.45
+		pivot_z = -0.1
+		legs[0] = Vector3(-0.7, 0, 0.15)
+		legs[1] = Vector3(-0.7, 0, -0.15)
+		legs[2] = Vector3(0.4, 0, 0.1)
+		legs[3] = Vector3(0.4, 0, -0.1)
+		ear = 1.3
+		tail_lift = 1.0
+		wag_speed = 0.0
+		face = "dizzy"
 	elif action == "ko":
 		var a := action_time
 		if a < 1.9:

@@ -23,6 +23,11 @@
 [ext_resource type="Script" path="res://scripts/level/bud_part.gd" id="21_part"]
 [ext_resource type="Shader" path="res://shaders/dusk_sky.gdshader" id="dusk_sky"]
 [ext_resource type="Shader" path="res://shaders/cloud_sea.gdshader" id="cloud_sea"]
+[ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="jp_checkpoint"]
+[ext_resource type="Script" path="res://scripts/level/storm_gust.gd" id="jp_gust"]
+[ext_resource type="Script" path="res://scripts/level/windup.gd" id="jp_windup"]
+[ext_resource type="Script" path="res://scripts/level/steam_vent.gd" id="jp_vent"]
+[ext_resource type="Script" path="res://scripts/level/spark_coil.gd" id="jp_coil"]
 
 [sub_resource type="ShaderMaterial" id="SkyMaterial_dusk"]
 shader = ExtResource("dusk_sky")
@@ -527,3 +532,40 @@ lightning = true
 [node name="Cloud2" type="Node3D" parent="Decor"]
 transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 22, 10, -20)
 script = ExtResource("14_cloud")
+
+[node name="Hazards" type="Node3D" parent="."]
+
+[node name="VentBridge" type="Node3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -22.6)
+script = ExtResource("jp_vent")
+
+[node name="VentYardA" type="Node3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.8, 0.6, -28.6)
+script = ExtResource("jp_vent")
+phase = 0
+
+[node name="VentYardB" type="Node3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.6, -30)
+script = ExtResource("jp_vent")
+phase = 1.8
+
+[node name="Lanterns" type="Node3D" parent="."]
+
+[node name="LanternStriker" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0, -19.2)
+script = ExtResource("jp_checkpoint")
+
+[node name="LanternYard" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -4.3, 0.6, -31.5)
+script = ExtResource("jp_checkpoint")
+
+[node name="LanternBackRoom" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3, 0.6, -40)
+script = ExtResource("jp_checkpoint")
+
+[node name="VentHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -21)
+script = ExtResource("8_hint")
+text = "A steam vent. It hisses and glows before it blows. Cross in between."
+size = Vector3(3, 3, 1.2)
+once = true

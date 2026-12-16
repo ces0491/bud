@@ -39,6 +39,14 @@ func _run() -> void:
 	_ran(await _test_jump_takeoff(), "jump takeoff")
 	_ran(await _test_follow(), "follow")
 	_ran(await _test_follow_ferry(), "follow ferry")
+	_ran(await _test_hits(), "hits")
+	_ran(await _test_loose_gears(), "loose gears")
+	_ran(await _test_checkpoint(), "checkpoint")
+	_ran(await _test_steam_vent(), "steam vent")
+	_ran(await _test_spark_coil(), "spark coil")
+	_ran(await _test_gust(), "storm gust")
+	_ran(await _test_windup(), "wind-up")
+	_ran(await _test_hit_in_game(), "hit in game")
 	for i in Levels.LIST.size():
 		if Levels.is_available(i):
 			var id := String(Levels.LIST[i]["id"])
@@ -652,6 +660,235 @@ func _test_follow_ferry() -> bool:
 		_check(leader_over and follower_over and lowest > -1.0 and not gave_up, "%s follows %s onto a shuttle and over (leader over: %s, follower over: %s, fell: %s, gave up: %s)" % [
 				follower.display_name, leader.display_name, leader_over, follower_over, lowest <= -1.0, gave_up])
 		await _clear(stage)
+	return true
+
+
+## Counts a character's hits.
+func _count_hits(c: PlayableCharacter) -> Array[int]:
+	var hits: Array[int] = [0]
+	c.hit_taken.connect(func(_from: Vector3) -> void:
+		hits[0] += 1)
+	return hits
+
+
+func _test_hits() -> bool:
+	var stage := _stage()
+	var raff := _puppet(RAFF_SCENE, stage, Vector3.ZERO, 0.0)
+	var bud := _puppet(BUD_SCENE, stage, Vector3(4, 0, 0), 0.0)
+	# Neither puppet nor played: the partner following along.
+	bud.puppet = false
+	await _wait(0.3)
+	var hits := _count_hits(raff)
+	var took := raff.take_hit(Vector3(-1, 0, 0))
+	await get_tree().physics_frame
+	_check(took and raff.velocity.x > 3.0 and raff.velocity.y > 3.0, "a hit throws Raff back and up, away from what hit him")
+	_check(not raff.take_hit(raff.global_position + Vector3.LEFT) and hits[0] == 1, "Raff can't be hit again straight after a hit")
+	await _wait(PlayableCharacter.HIT_GRACE + 0.2)
+	_check(raff.take_hit(raff.global_position + Vector3.LEFT), "once the stars clear Raff can be hit again")
+	_check(not bud.take_hit(bud.global_position + Vector3.LEFT), "the partner following along can't be hit")
+	await _clear(stage)
+	return true
+
+
+func _test_loose_gears() -> bool:
+	var stage := _stage()
+	var gear: Gear = GEAR_SCRIPT.new()
+	gear.position = Vector3(0, 0.7, 0)
+	stage.add_child(gear)
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(0, 0, 3), PI)
+	raff.puppet_move = Vector3.FORWARD
+	await _wait(0.8)
+	raff.puppet_move = Vector3.ZERO
+	_check(gear.is_taken() and gear.is_inside_tree(), "a gear picked up stays in the level, hidden")
+	var lost: Array[bool] = [false]
+	var loose := LooseGear.new()
+	loose.source = gear
+	loose.velocity = Vector3(1, 6, 0)
+	loose.lost.connect(func(src: Gear) -> void:
+		lost[0] = true
+		src.restore())
+	stage.add_child(loose)
+	loose.global_position = Vector3(-6, 1, 0)
+	await _wait(LooseGear.LIFETIME + 0.4)
+	_check(lost[0] and not gear.is_taken(), "a loose gear left too long goes back to where it was found")
+	var back: Array[bool] = [false]
+	var loose2 := LooseGear.new()
+	loose2.source = gear
+	loose2.regained.connect(func(_src: Gear) -> void:
+		back[0] = true)
+	stage.add_child(loose2)
+	loose2.global_position = Vector3(4, 0.4, 0)
+	await _wait(0.6)
+	raff.place_at(Vector3(4, 0, 0))
+	await _wait(0.3)
+	_check(back[0], "a loose gear grabbed in time is regained")
+	await _clear(stage)
+	return true
+
+
+func _test_checkpoint() -> bool:
+	var stage := _stage()
+	var lantern := Checkpoint.new()
+	lantern.position = Vector3(5, 0, 0)
+	stage.add_child(lantern)
+	var raff := _puppet(RAFF_SCENE, stage, Vector3.ZERO, 0.0)
+	raff.set_player_controlled(true)
+	lantern.reached.connect(func(cp: Checkpoint, by: PlayableCharacter) -> void:
+		by.checkpoint = cp.spot(0))
+	await _wait(0.3)
+	raff.global_position = Vector3(0, -20, 0)
+	await _wait(0.3)
+	_check(raff.global_position.distance_to(Vector3.ZERO) < 1.0, "with no lantern lit, a fall puts Raff back at the start")
+	raff.puppet_move = Vector3.RIGHT
+	await _wait(0.6)
+	raff.puppet_move = Vector3.ZERO
+	_check(lantern.is_lit, "walking up to a lantern lights it")
+	raff.global_position = Vector3(8, -20, 0)
+	await _wait(0.3)
+	_check(raff.global_position.distance_to(lantern.spot(0)) < 1.0, "once it's lit, a fall puts Raff back at the lantern")
+	await _clear(stage)
+	return true
+
+
+func _test_steam_vent() -> bool:
+	var stage := _stage()
+	var vent := SteamVent.new()
+	stage.add_child(vent)
+	var raff := _puppet(RAFF_SCENE, stage, Vector3.ZERO, 0.0)
+	var bud := _puppet(BUD_SCENE, stage, Vector3(2, 0, 0), 0.0)
+	var raff_hits := _count_hits(raff)
+	var bud_hits := _count_hits(bud)
+	await _wait(0.5)
+	_check(raff_hits[0] == 0 and vent.state == SteamVent.State.IDLE, "Raff stands on a quiet steam vent unharmed")
+	# Idle until 1.4 s, warning until 2.3 s, then the blast.
+	await _wait(2.0)
+	_check(raff_hits[0] == 1, "the vent's blast knocks Raff off it")
+	_check(bud_hits[0] == 0, "the blast misses Bud standing beside the vent")
+	await _clear(stage)
+	return true
+
+
+func _test_spark_coil() -> bool:
+	var stage := _stage()
+	var coil := SparkCoil.new()
+	stage.add_child(coil)
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(1.6, 0, 0), 0.0)
+	var bud := _puppet(BUD_SCENE, stage, Vector3(-3.6, 0, 0), 0.0)
+	var raff_hits := _count_hits(raff)
+	var bud_hits := _count_hits(bud)
+	await _wait(1.0)
+	_check(raff_hits[0] == 0, "a spark coil between discharges is safe to stand by")
+	# Charging from 2.3 s, discharging from 3.4 s.
+	await _wait(2.7)
+	_check(raff_hits[0] == 1, "the coil's discharge knocks Raff away inside its ring")
+	_check(bud_hits[0] == 0, "the discharge doesn't reach Bud outside the ring")
+	await _clear(stage)
+	return true
+
+
+func _test_gust() -> bool:
+	var stage := _stage()
+	var gust := StormGust.new()
+	stage.add_child(gust)
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(-3, 0, 0), 0.0)
+	var bud := _puppet(BUD_SCENE, stage, Vector3(0, 0, 7), 0.0)
+	# Calm until 2.8 s, a warning until 3.8 s, then the gust.
+	await _wait(2.5)
+	var calm := raff.global_position.x
+	var bud_x := bud.global_position.x
+	_check(absf(calm + 3.0) < 0.2, "the air is still between gusts")
+	await _wait(2.4)
+	_check(raff.global_position.x - calm > 1.5, "a gust carries Raff along with it (%.1f m)" % (raff.global_position.x - calm))
+	_check(absf(bud.global_position.x - bud_x) < 0.2, "the gust doesn't reach past its edges")
+	await _clear(stage)
+	return true
+
+
+func _test_windup() -> bool:
+	var stage := _stage()
+	var minion := Windup.new()
+	minion.patrol = Vector3(6, 0, 0)
+	minion.position = Vector3(-3, 0, 0)
+	stage.add_child(minion)
+	await _wait(0.5)
+	_check(minion.global_position.x > -2.5, "a wind-up marches along its beat")
+	var raff := _puppet(RAFF_SCENE, stage, Vector3(minion.global_position.x + 1.4, 0, 0), 0.0)
+	var raff_hits := _count_hits(raff)
+	await _wait(0.6)
+	_check(raff_hits[0] == 1, "walking into Raff, a wind-up knocks him away")
+	var bud := _puppet(BUD_SCENE, stage, Vector3(minion.global_position.x, 0, -4), 0.0) as Bud
+	var bud_hits := _count_hits(bud)
+	await get_tree().physics_frame
+	bud.scan()
+	await _wait(0.2)
+	var held := minion.global_position
+	bud.place_at(held + Vector3(0.2, 0, 0))
+	await _wait(1.0)
+	_check(minion.is_jammed() and minion.global_position.distance_to(held) < 0.05, "Bud's scan jams a wind-up and it stops")
+	_check(bud_hits[0] == 0, "a jammed wind-up can't hurt anyone")
+	bud.place_at(Vector3(0, 0, -6))
+	await _wait(PlayableCharacter.HIT_GRACE)
+	raff.place_at(minion.global_position + Vector3(-1.3, 0, 0))
+	raff.set_facing(PI / 2.0)
+	await _wait(0.2)
+	raff.signature()
+	await _wait(0.6)
+	_check(not is_instance_valid(minion) or minion.is_scrapped, "Raff's punch scraps a wind-up")
+	var second := Windup.new()
+	second.patrol = Vector3(0, 0, 0.01)
+	second.position = Vector3(3, 0, 4)
+	stage.add_child(second)
+	var slam: Array[String] = ["slam"]
+	raff.apply_parts(slam)
+	raff.place_at(Vector3(2.0, 0, 4))
+	await _wait(0.3)
+	raff.puppet_jump()
+	await _wait(0.3)
+	(raff as Raff).slam()
+	await _wait(0.8)
+	_check(not is_instance_valid(second) or second.is_scrapped, "Raff's slam scraps a wind-up he lands by")
+	await _clear(stage)
+	return true
+
+
+## In the game scene, a hit knocks the last gears picked up loose, and a
+## loose gear left alone goes back to its spot and off the count.
+func _test_hit_in_game() -> bool:
+	var saved := PlayerProfile.current_level
+	var saved_progress: Dictionary = PlayerProfile.progress.duplicate(true)
+	PlayerProfile.current_level = "sky"
+	PlayerProfile.progress["sky"] = {"intro": true}
+	var main: Node3D = load(MAIN_SCENE).instantiate()
+	add_child(main)
+	await _wait(0.4)
+	var raff: PlayableCharacter = main.get("raff")
+	var picked: Array[Gear] = []
+	for node in get_tree().get_nodes_in_group("gears"):
+		var g := node as Gear
+		if not g.is_concealed() and picked.size() < 2:
+			picked.append(g)
+	for g in picked:
+		g.call("_on_body_entered", raff)
+	await _wait(0.2)
+	_check(int(main.get("gears")) == 2, "Raff picks up two gears in Lantern Rock")
+	raff.take_hit(raff.global_position + Vector3.LEFT)
+	# Out of physics, so neither of them grabs a loose gear back.
+	var bud: PlayableCharacter = main.get("bud")
+	raff.process_mode = Node.PROCESS_MODE_DISABLED
+	bud.process_mode = Node.PROCESS_MODE_DISABLED
+	await get_tree().physics_frame
+	var loose := 0
+	for child in main.get("level").get_children():
+		if child is LooseGear:
+			loose += 1
+	_check(int(main.get("gears")) == 0 and loose == 2, "a hit knocks both gears loose")
+	await _wait(LooseGear.LIFETIME + 0.5)
+	_check(not picked[0].is_taken() and not picked[1].is_taken(), "gears left loose go back to where they were found")
+	main.queue_free()
+	get_tree().paused = false
+	PlayerProfile.current_level = saved
+	PlayerProfile.progress = saved_progress
+	await get_tree().physics_frame
 	return true
 
 

@@ -28,23 +28,32 @@ func _ready() -> void:
 	_streams["whoosh"] = _whoosh()
 	_streams["pop"] = _sweep(900.0, 320.0, 0.09, 0.4)
 	_streams["click"] = _notes([1568.0], [0.07], 0.3)
-	# The music is in A minor; these end on A major, the way a carnival band
-	# closes a minor tune.
-	_streams["cheer"] = _notes([880.0, 1046.5, 1318.5, 1108.73, 1318.5, 1760.0],
+	# The music is in C major. These dip into C minor and turn back to
+	# major at the end, the way a carnival band rounds off a flourish.
+	_streams["cheer"] = _notes([1046.5, 1244.51, 1567.98, 1318.51, 1567.98, 2093.0],
 			[0.07, 0.07, 0.07, 0.1, 0.07, 0.4], 0.32, true)
-	_streams["fanfare"] = _notes([659.25, 880.0, 1046.5, 987.77, 0.0, 880.0, 1108.73, 1318.51],
+	_streams["fanfare"] = _notes([783.99, 1046.5, 1244.51, 1174.66, 0.0, 1046.5, 1318.51, 1567.98],
 			[0.11, 0.11, 0.11, 0.26, 0.05, 0.12, 0.12, 0.8], 0.36, true)
 	_streams["switch"] = _notes([783.99, 1046.5, 1318.5], [0.08, 0.08, 0.3], 0.38)
 	_streams["reveal"] = _notes([1318.5, 1568.0, 2093.0, 2637.0], [0.05, 0.05, 0.05, 0.3], 0.3)
 	_streams["scan"] = _scan()
 	_streams["smash"] = _smash()
 	_streams["bell"] = _bell()
-	# A part of Bud's coming back: the brass climbing to the top of A major.
-	_streams["part"] = _notes([440.0, 554.37, 659.25, 880.0, 0.0, 1108.73, 1318.51],
+	# A part of Bud's coming back: the brass climbing to the top of C major.
+	_streams["part"] = _notes([523.25, 659.25, 783.99, 1046.5, 0.0, 1318.51, 1567.98],
 			[0.09, 0.09, 0.09, 0.14, 0.04, 0.12, 0.7], 0.34, true)
 	_streams["broadcast"] = _tannoy()
 	_streams["plug"] = _zap(true)
 	_streams["unplug"] = _zap(false)
+	_streams["hurt"] = _bonk()
+	_streams["drop"] = _notes([1975.5, 1567.98, 1318.51], [0.05, 0.05, 0.2], 0.3)
+	_streams["hiss"] = _hiss(0.7, 0.6, 0.18)
+	_streams["steam"] = _hiss(1.2, 0.02, 0.45)
+	_streams["crackle"] = _crackle()
+	_streams["arc"] = _arc()
+	_streams["gust"] = _gust()
+	_streams["checkpoint"] = _notes([1046.5, 1567.98, 2093.0], [0.07, 0.07, 0.45], 0.3)
+	_streams["clank"] = _clank()
 
 
 func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0, variation: float = 0.05) -> void:
@@ -59,6 +68,17 @@ func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0,
 
 
 # --- Synthesis --------------------------------------------------------------------
+
+## Plays a sound made somewhere in the level, quieter with distance from
+## the camera and not at all past `reach` metres, so hazards across the
+## level don't fill the mix.
+func play_at(sound_name: String, pos: Vector3, reach: float = 22.0, pitch: float = 1.0, variation: float = 0.05) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var d := 0.0 if cam == null else cam.global_position.distance_to(pos)
+	if d > reach:
+		return
+	play(sound_name, pitch, -14.0 * d / reach, variation)
+
 
 func _env(t: float, duration: float, attack: float = 0.005) -> float:
 	var a := clampf(t / attack, 0.0, 1.0)
@@ -285,6 +305,120 @@ func _zap(plugging_in: bool) -> AudioStreamWAV:
 		var v := buzz * level * 0.35 + crack * 0.35 * (1.0 - u)
 		v += sin(thump) * exp(-t * 30.0) * (0.8 if plugging_in else 0.4)
 		s[i] = v * 0.55
+	return _to_wav(s)
+
+
+func _bonk() -> AudioStreamWAV:
+	# A cartoon knock: a hollow thud, then a slide whistle dropping away.
+	var duration := 0.4
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var thud := 0.0
+	var whistle := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		thud += TAU * lerpf(260.0, 90.0, minf(t / 0.08, 1.0)) / RATE
+		whistle += TAU * lerpf(1400.0, 500.0, t / duration) / RATE
+		var v := sin(thud) * exp(-t * 28.0) * 0.9
+		v += sin(whistle) * minf(t / 0.03, 1.0) * (1.0 - t / duration) * 0.35
+		s[i] = v * 0.6
+	return _to_wav(s)
+
+
+func _hiss(duration: float, attack: float, vol: float) -> AudioStreamWAV:
+	# Steam: noise with the lows taken out, swelling in over `attack` seconds
+	# and dying away.
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var x := randf_range(-1.0, 1.0)
+		low = lerpf(low, x, 0.08)
+		var level := minf(t / maxf(attack, 0.001), 1.0) * clampf((duration - t) / (duration * 0.5), 0.0, 1.0)
+		s[i] = (x - low) * level * vol
+	return _to_wav(s)
+
+
+func _crackle() -> AudioStreamWAV:
+	# A coil charging: a hum rising in pitch under snaps that come faster.
+	var duration := 0.9
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var phase := 0.0
+	var snap := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var u := t / duration
+		phase += TAU * lerpf(90.0, 240.0, u) / RATE
+		snap *= 0.7
+		if randf() < 0.002 + 0.02 * u:
+			snap = randf_range(-1.0, 1.0)
+		var hum := (sin(phase) + 0.5 * sin(phase * 2.0) + 0.3 * sin(phase * 3.0)) * 0.12 * u
+		s[i] = (hum + snap * 0.5) * 0.6
+	return _to_wav(s)
+
+
+func _arc() -> AudioStreamWAV:
+	# The discharge: a hard crack, then a buzzing arc that fizzles out.
+	var duration := 0.6
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var phase := 0.0
+	var noise := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		phase += TAU * 120.0 / RATE
+		noise = lerpf(noise, randf_range(-1.0, 1.0), 0.6)
+		var buzz := 0.0
+		for h in range(1, 9):
+			buzz += sin(phase * h) / h
+		var v := noise * exp(-t * 40.0) * 0.9
+		v += buzz * 0.3 * exp(-t * 4.0) * (0.6 + 0.4 * sin(TAU * 31.0 * t))
+		s[i] = v * 0.55
+	return _to_wav(s)
+
+
+func _gust() -> AudioStreamWAV:
+	# Wind rising and falling: low rumble and a whistle in filtered noise.
+	var duration := 2.0
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var low := 0.0
+	var band := 0.0
+	var whistle := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var x := randf_range(-1.0, 1.0)
+		low = lerpf(low, x, 0.02)
+		band = lerpf(band, x, 0.15)
+		whistle += TAU * (620.0 + 90.0 * sin(TAU * 0.8 * t)) / RATE
+		var level := sin(PI * t / duration)
+		s[i] = (low * 2.5 + (band - low) * 0.6 + sin(whistle) * 0.04) * level * 0.45
+	return _to_wav(s)
+
+
+func _clank() -> AudioStreamWAV:
+	# A tin toy coming apart: a clang of clashing partials, then rattling.
+	var duration := 0.7
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rattle := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		for p: Array in [[523.0, 1.0, 9.0], [1187.0, 0.6, 12.0], [1760.0, 0.4, 16.0], [2531.0, 0.3, 20.0]]:
+			v += sin(TAU * float(p[0]) * t) * float(p[1]) * exp(-t * float(p[2]))
+		rattle *= 0.6
+		if randf() < 0.004 * exp(-t * 3.0):
+			rattle = randf_range(-1.0, 1.0)
+		s[i] = (v * 0.3 + rattle * 0.5) * minf(t / 0.002, 1.0) * 0.6
 	return _to_wav(s)
 
 

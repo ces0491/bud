@@ -25,7 +25,15 @@ extends StaticBody3D
 		board_color = value
 		_queue_rebuild()
 
+## How lit the sign is, 0 to 1: the lobby fades it up when it opens. Levels
+## leave it at 1.
+var power := 1.0
+
+const DARK_BULB := Color(0.22, 0.17, 0.15)
+const DARK_TEXT := Color(0.45, 0.4, 0.42)
+
 var _bulbs: Array[StandardMaterial3D] = []
+var _label: Label3D
 var _generated: Array[Node] = []
 var _pending := false
 var _time := 0.0
@@ -43,7 +51,9 @@ func _process(delta: float) -> void:
 	# hard on and off read as flicker.
 	for i in _bulbs.size():
 		var dim := 0.5 + 0.5 * sin(TAU * (_time * 0.6 - float(i) / 3.0))
-		_bulbs[i].albedo_color = Palette.BULB.darkened(0.4 * dim)
+		_bulbs[i].albedo_color = Palette.BULB.darkened(0.4 * dim).lerp(DARK_BULB, 1.0 - power)
+	if _label:
+		_label.modulate = Palette.CREAM.lerp(DARK_TEXT, 1.0 - power)
 
 
 func _queue_rebuild() -> void:
@@ -94,6 +104,7 @@ func _rebuild() -> void:
 	label.shaded = false
 	add_child(label)
 	_generated.append(label)
+	_label = label
 
 	# Posts and board only, so a wide sign can stand over a path as an arch.
 	for x: float in [-1.0, 1.0]:

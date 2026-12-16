@@ -398,6 +398,14 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 				Sfx.play("cheer", 0.9)
 		else:
 			expr = "smug"
+	elif action == "hurt":
+		# Thrown back by a hit: arms flung out, leaning away.
+		lean = -0.5
+		sh_l = Vector3(-1.5, 0, 0.7)
+		sh_r = Vector3(-1.2, 0, -0.7)
+		hip_l = Vector3(0.4, 0, 0.1)
+		hip_r = Vector3(-0.3, 0, -0.1)
+		expr = "surprised"
 	elif action == "ko":
 		var a := action_time
 		if a < 0.25:

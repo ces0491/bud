@@ -26,6 +26,11 @@
 [ext_resource type="Script" path="res://scripts/level/decor/smokestack.gd" id="24_stack"]
 [ext_resource type="Script" path="res://scripts/level/bud_part.gd" id="25_part"]
 [ext_resource type="Shader" path="res://shaders/dusk_sky.gdshader" id="dusk_sky"]
+[ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="jp_checkpoint"]
+[ext_resource type="Script" path="res://scripts/level/storm_gust.gd" id="jp_gust"]
+[ext_resource type="Script" path="res://scripts/level/windup.gd" id="jp_windup"]
+[ext_resource type="Script" path="res://scripts/level/steam_vent.gd" id="jp_vent"]
+[ext_resource type="Script" path="res://scripts/level/spark_coil.gd" id="jp_coil"]
 
 [sub_resource type="ShaderMaterial" id="SkyMaterial_dusk"]
 shader = ExtResource("dusk_sky")
@@ -734,3 +739,44 @@ from_barker = true
 [node name="Jets" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 1.4, -41.4)
 script = ExtResource("25_part")
+
+[node name="Hazards" type="Node3D" parent="."]
+
+[node name="GustBridge" type="Area3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -11.5)
+script = ExtResource("jp_gust")
+size = Vector3(6, 4.5, 5)
+strength = 4
+period = 6.5
+gust = 2
+warn = 1.2
+
+[node name="WindupPlaza" type="Node3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -21.5)
+script = ExtResource("jp_windup")
+patrol = Vector3(3.5, 0, 0)
+speed = 1.8
+
+[node name="Lanterns" type="Node3D" parent="."]
+
+[node name="LanternPlaza" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, -21.8)
+script = ExtResource("jp_checkpoint")
+
+[node name="LanternDrum" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.2, 1, -35.8)
+script = ExtResource("jp_checkpoint")
+
+[node name="GustHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -7.6)
+script = ExtResource("4_hint")
+text = "That bridge catches the wind off the storm. Wait for a gust to blow over, or lean into it."
+size = Vector3(3.4, 3, 1.2)
+once = true
+
+[node name="WindupHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -20.3)
+script = ExtResource("4_hint")
+text = "One of the Barker's wind-ups. A punch from Raff scraps it. Bud's scan jams it for a few seconds."
+size = Vector3(8, 3, 1.4)
+once = true

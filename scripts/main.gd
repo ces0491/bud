@@ -1,8 +1,11 @@
 extends Node3D
 ## Game scene: loads the current level, wires Raff, Bud, camera and HUD
-## together, and handles swapping, gears, Bud's parts and finishing the level.
+## together, and handles swapping, gears, hits, checkpoints, Bud's parts and
+## finishing the level.
 
 const TITLE_SCENE := "res://scenes/title.tscn"
+## The most gears one hit knocks loose.
+const GEARS_PER_HIT := 3
 
 @onready var raff: PlayableCharacter = $Raff
 @onready var bud: PlayableCharacter = $Bud
@@ -20,6 +23,10 @@ var _told_about_scan := false
 ## The parts this level gives back (see Parts).
 var _level_parts: Array[String] = []
 var _ability_shown := ""
+## Gears picked up, most recent last. A hit knocks the last few loose.
+var _taken: Array[Gear] = []
+var _cheered_all := false
+var _told_about_lanterns := false
 
 
 func _ready() -> void:
@@ -60,8 +67,13 @@ func _ready() -> void:
 
 	for gear in get_tree().get_nodes_in_group("gears"):
 		total_gears += 1
-		gear.connect("collected", _on_gear_collected)
+		gear.connect("collected", _on_gear_collected.bind(gear))
 	hud.set_gears(gears, total_gears)
+	for c: PlayableCharacter in [raff, bud]:
+		c.hit_taken.connect(_on_hit.bind(c))
+	for cp in get_tree().get_nodes_in_group("checkpoints"):
+		(cp as Checkpoint).lit.connect(_on_checkpoint_lit)
+		(cp as Checkpoint).reached.connect(_on_checkpoint_reached)
 
 	if not PlayerProfile.intro_seen_for(level_id):
 		hud.show_card(String(level_info["name"]), String(level_info.get("story", "")),
@@ -164,17 +176,66 @@ func _set_active(character: PlayableCharacter, announce: bool) -> void:
 			Sfx.play("bark", 1.0, 0.0, 0.08)
 
 
-func _on_gear_collected(_by: Node3D) -> void:
+func _on_gear_collected(_by: Node3D, gear: Gear) -> void:
+	_taken.append(gear)
 	gears += 1
 	hud.set_gears(gears, total_gears)
 	(bud as Bud).emote_happy(1.2)
-	if gears == total_gears:
+	if gears == total_gears and not _cheered_all:
+		_cheered_all = true
 		hud.show_hint("That's every gear here.", 5.0)
 		Sfx.play("cheer", 1.0, 0.0, 0.0)
 		Sfx.play("bark", 1.0, 0.0, 0.08)
 		for c: PlayableCharacter in [raff, bud]:
 			c.celebrate()
 			Fx.confetti(c, c.global_position + Vector3.UP, 50)
+
+
+## A hit knocks the last few gears picked up loose around whoever took it.
+func _on_hit(_from: Vector3, c: PlayableCharacter) -> void:
+	if level_complete:
+		return
+	var count := mini(GEARS_PER_HIT, _taken.size())
+	if count == 0:
+		return
+	# Spread evenly all round, so they don't all fly the way the hit throws
+	# the character.
+	var start := randf() * TAU
+	for i in count:
+		var source: Gear = _taken.pop_back()
+		gears -= 1
+		var loose := LooseGear.new()
+		loose.source = source
+		var a := start + TAU * i / count
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		loose.velocity = dir * randf_range(2.5, 3.5) + Vector3.UP * randf_range(6.0, 7.5)
+		level.add_child(loose)
+		loose.global_position = c.global_position + Vector3.UP * 1.0
+		loose.regained.connect(_on_gear_regained)
+		loose.lost.connect(_on_gear_lost)
+	hud.set_gears(gears, total_gears)
+	Sfx.play("drop", 1.0, 0.0, 0.03)
+
+
+func _on_gear_regained(source: Gear) -> void:
+	_taken.append(source)
+	gears += 1
+	hud.set_gears(gears, total_gears)
+
+
+func _on_gear_lost(source: Gear) -> void:
+	source.restore()
+
+
+## The last lantern a character reached is where a fall puts them back.
+func _on_checkpoint_reached(cp: Checkpoint, by: PlayableCharacter) -> void:
+	by.checkpoint = cp.spot(0 if by == raff else 1)
+
+
+func _on_checkpoint_lit(_cp: Checkpoint) -> void:
+	if not _told_about_lanterns:
+		_told_about_lanterns = true
+		hud.show_hint("Lantern lit. Fall after this and you come back here.", 3.5)
 
 
 ## What the goal says while one of this level's parts is still missing, or "".

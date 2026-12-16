@@ -60,14 +60,24 @@ Hold a direction as you press Jump to take off that way at full speed; you can s
 too. Some keyboards can't read two arrow keys and Space at once, which loses diagonal jumps; WASD
 with Space avoids that.
 
+In the lobby, up and down (or the left stick) move between tickets, Space, Enter or A picks one,
+and Escape or B goes back. On the Big Wheel, left and right turn it to the next level.
+
 Input actions are registered in code in `scripts/autoload/game_input.gd` (not in the Project Settings
 Input Map). Touch buttons press the same actions.
 
 ## Game flow
 
-`title.tscn` → level select → `main.tscn` (loads the chosen level) → Level Complete → next level
+`title.tscn` (the lobby) → `main.tscn` (loads the chosen level) → Level Complete → next level, or
+back to the lobby on the Big Wheel
 
-- First-time players go from the title straight into Level 1.
+- The lobby is a fairground on its own rock. It opens with the camera coming in over the storm as
+  the BUD sign flickers on; any key, click or tap skips that. Its menu is a stack of tickets: Continue
+  (Play with no save, which starts Level 1), Levels, How to play, Settings and Credits. Each page
+  moves the camera to its own corner of the fair: the Big Wheel, with a gondola per level, for
+  choosing a level; a noticeboard for how to play; the ticket booth for the volume sliders; and the
+  balloons for the credits.
+- Continue goes to the first level that's open and not finished, or the last one that's open.
 - `main.tscn` contains Raff, Bud, the camera and the HUD. It loads the level scene from `Levels.LIST` at
   runtime.
 
@@ -75,7 +85,7 @@ Input Map). Touch buttons press the same actions.
 
 ```
 scenes/
-  title.tscn               Title screen + level select
+  title.tscn               The lobby: main menu, level select, how to play, settings, credits
   main.tscn                Game scene (characters, camera, HUD); loads a level
   characters/raff.tscn, bud.tscn
   dev/showcase.tscn        Character showcase for reviewing Raff and Bud
@@ -90,7 +100,8 @@ scripts/
   dev/                     Showcase, mechanics test and level tour scripts
   level/                   Gameplay pieces (platforms, switches, crates, gates, gears, goal...)
   level/decor/             Scenery only, no gameplay (trees, tents, lamps, clouds, the distant Stormfair...)
-  ui/                      HUD, touch controls, title, shared UiStyle, StarIcon
+  lobby/                   The lobby's script and its set pieces (the Big Wheel, the noticeboard, the ticket booth)
+  ui/                      HUD, touch controls, shared UiStyle, StarIcon, TicketButton
   levels.gd                Level list (order, names, scenes, music, story text)
   parts.gd                 Bud's missing parts: which level each is in, and its card and Barker lines
   palette.gd               Shared colours (dusk sky, brass, signal orange, carnival neon)
@@ -158,6 +169,19 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   A level's goal stays locked until its parts are found, and a part already in the profile is removed
   from the level, shutting down any ride it ran. Run the game with `-- --all-parts` to have every part
   without saving any.
+- **Hazards and hits:** steam vents, spark coils, storm gusts and the Barker's wind-ups can hit the
+  character you control (the partner following along is never hit). `take_hit(from)` knocks it back,
+  staggers it and shows stars over its head, and it can't be hit again for a moment. Each hit knocks
+  up to three of the level's collected gears loose (`main.gd`'s `_on_hit()`): they scatter as
+  `LooseGear`s, and any not grabbed within five seconds go back to where they were found
+  (`Gear.restore()`). There's no health and no game over.
+- **Lanterns:** touching a `Checkpoint` lantern lights it and makes it that character's checkpoint,
+  so Raff and Bud each come back at the last lantern they touched. Falling below `kill_height` or into
+  a `respawn_zone` sends the character you control there; the partner goes back to its last safe
+  spot. Both are shielded from hits for a moment after coming back.
+- **Wind-ups** (`Windup`) march a beat and hit whoever they walk into. Raff's punch or slam scraps
+  them; Bud's scan jams any within its range for a few seconds. Gusts set `wind` on the character,
+  which `PlayableCharacter` adds to its movement.
 - **The Barker** talks over Bud's screen: a hint zone with `from_barker` set shows its text in the
   broadcast banner (`GameHUD.show_broadcast()`), and Bud's screen shows the Barker's top hat while it's
   up.
@@ -195,7 +219,8 @@ godot --path . --fixed-fps 30 --resolution 1280x720 res://scenes/dev/showcase.ts
 puppets and checks the outcome, runs each of them after the other over gaps, corners, steps,
 stepping stones and a shuttle to check the follower keeps up without falling, then loads each level, counts its gears, checks on a fresh copy
 that its switches, sockets and parts reach what they work (`targets`, and `stops` on parts), and
-checks that each part is in its level. It prints one
+checks that each part is in its level. It also checks the hazards, hits, loose gears, lanterns and
+wind-ups on the test floor, and a hit in the game scene. It prints one
 line per check and exits with code 1 if any fail, including when a script error cuts a check
 short:
 
@@ -245,7 +270,13 @@ Each script holds its character's joint positions, meshes and skinning. The shap
 | `bounce_pad.gd` | Area3D | Carnival drum that throws characters upward |
 | `goal_flag.gd` | Area3D | Level goal (group `goal`); triggers the finish celebration. While `locked_hint` is set it shows that instead |
 | `hint_zone.gd` | Area3D | Shows a HUD hint when the player enters. `from_barker` makes it a Barker broadcast; `needs_part` keeps it quiet until that part is found |
-| `respawn_zone.gd` | Area3D | Sends characters back to their last safe spot |
+| `respawn_zone.gd` | Area3D | Counts as a fall: the character you control goes back to its lantern, the partner to its last safe spot |
+| `checkpoint.gd` | StaticBody3D | Lantern post. The first touch lights it (`lit`); each touch makes it that character's checkpoint (`reached`), standing beside the post facing its +Z |
+| `steam_vent.gd` | Node3D | Grate that hisses and glows (`warn`), then blasts a column of steam (`blast`) every `period`, offset by `phase` |
+| `spark_coil.gd` | StaticBody3D | Tesla coil that crackles while it charges, then hits anyone inside the ring on the floor (`radius`) |
+| `storm_gust.gd` | Area3D | Box of open air, origin at its bottom. Streaks warn of each gust, which then pushes characters along `direction` |
+| `windup.gd` | Node3D | The Barker's tin wind-up. Marches to `patrol` and back; punchable and jammable |
+| `loose_gear.gd` | Area3D | A gear knocked loose by a hit. `main.gd` spawns these; they aren't placed in levels |
 
 Characters use physics **layer 2**; the world uses **layer 1**. Gameplay areas use mask 2.
 
@@ -254,8 +285,9 @@ Characters use physics **layer 2**; the world uses **layer 1**. Gameplay areas u
 1. Create `scenes/levels/<name>.tscn` with a `Node3D` root containing:
    - `Marker3D` nodes named **`RaffSpawn`** and **`BudSpawn`** (characters face the marker's -Z).
    - A `WorldEnvironment` and lights (copy from an existing level).
-   - Platforms, gears (`gear.gd`), at least one goal (`goal_flag.gd`), and optionally a
-     `respawn_zone.gd` (characters also respawn when they fall below `kill_height = -15`).
+   - Platforms, gears (`gear.gd`), at least one goal (`goal_flag.gd`), lanterns (`checkpoint.gd`)
+     before anything hard, and optionally a `respawn_zone.gd` (characters also respawn when they fall
+     below `kill_height = -15`). Until a character touches a lantern, a fall takes it back to its spawn.
 2. Fill in its entry in `Levels.LIST` in `scripts/levels.gd` (`id`, `name`, `scene`, `music`, `color`,
    `story` and `tip`), or add one. Levels unlock in list order.
 3. If the level gives a part back, add the part to `Parts.LIST` with this level's id and whose it is,

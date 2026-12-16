@@ -6,6 +6,8 @@ extends CharacterBody3D
 
 signal jumped
 signal landed
+## Knocked back by a hazard or a minion. The game scene drops gears for it.
+signal hit_taken(from: Vector3)
 
 ## A spot on the path a leading character took, for its partner to follow.
 ## Held relative to the body it was on, so a spot on a lift or the carousel
@@ -29,6 +31,15 @@ class TrailPoint:
 const TRAIL_STEP := 0.5
 const TRAIL_AIR_STEP := 0.7
 const TRAIL_MAX := 240
+
+## A hit: how hard it throws the character back and up, how long it has no
+## control, and how long after that nothing can hit it again.
+const HIT_KNOCKBACK := 7.5
+const HIT_LIFT := 6.5
+const HIT_STAGGER := 0.5
+const HIT_GRACE := 1.8
+## How long a character can't be hit after coming back from a fall.
+const RESPAWN_SHIELD := 1.5
 
 @export var display_name := "Hero"
 @export var hud_color := Color.WHITE
@@ -71,6 +82,8 @@ const TRAIL_MAX := 240
 ## Pitch multiplier for this character's sounds (Bud squeaks higher).
 @export var voice_pitch := 1.0
 @export var blob_shadow_size := 0.9
+## Height of the ring of stars that circles the head after a hit.
+@export var daze_height := 1.9
 
 @export_group("")
 @export var kill_height := -15.0
@@ -110,6 +123,11 @@ var dive_speed := 0.0
 ## Where this character has been while leading, oldest first, ids rising by
 ## one. The partner walks it, jumping where this character jumped.
 var trail: Array[TrailPoint] = []
+## Where a fall puts the character you control: the level's start until a
+## checkpoint lantern is lit. The partner returns to its last safe spot.
+var checkpoint := Vector3.ZERO
+## Velocity a wind gust adds this physics tick. The gust sets it each tick.
+var wind := Vector3.ZERO
 
 var _yaw := PI
 var _spin := 0.0
@@ -138,6 +156,11 @@ var _trail_id := 0
 
 var _blob: MeshInstance3D
 var _ring: MeshInstance3D
+var _daze: Node3D
+var _stagger := 0.0
+var _grace := 0.0
+## After a respawn, a moment before anything can hit you again.
+var _shield := 0.0
 var _step_timer := 0.0
 var _was_hovering := false
 var _puppet_jump_pressed := false
@@ -145,12 +168,15 @@ var _action_length := 0.0
 
 
 func _ready() -> void:
+	add_to_group("characters")
 	visual = Node3D.new()
 	visual.name = "Visual"
 	add_child(visual)
 	_build_visual(visual)
 	_safe_position = global_position
+	checkpoint = global_position
 	_make_blob_shadow()
+	_make_daze()
 	apply_parts(Parts.ids())
 
 
@@ -212,6 +238,49 @@ func knock_out() -> void:
 	play_action("ko", 2.4)
 
 
+## Whether a hazard or minion can hit this character now. Only the
+## character you control takes hits (puppets too, for tests): the partner
+## can't dodge on its own. Nothing hits during a slam, a hit's grace or a
+## celebration.
+func can_be_hit() -> bool:
+	return (player_controlled or puppet) and not frozen and _grace <= 0.0 \
+			and _shield <= 0.0 and air_hold <= 0.0 and dive_speed <= 0.0
+
+
+## Throws the character back and up, away from `from`, and leaves it dazed
+## for a moment. Returns false if it couldn't be hit right now.
+func take_hit(from: Vector3) -> bool:
+	if not can_be_hit():
+		return false
+	_before_hit()
+	var away := global_position - from
+	away.y = 0.0
+	if away.length_squared() < 0.01:
+		away = -get_facing_direction()
+	away = away.normalized()
+	velocity = away * HIT_KNOCKBACK + Vector3.UP * HIT_LIFT
+	_boosted = true
+	_stagger = HIT_STAGGER
+	_grace = HIT_GRACE
+	_yaw = atan2(-away.x, -away.z)
+	_squash = Vector3(1.3, 0.75, 1.3)
+	play_action("hurt", HIT_STAGGER + 0.2)
+	Fx.sparkle(self, global_position + Vector3.UP * daze_height * 0.6, Color(1.0, 0.9, 0.5), 14)
+	Sfx.play("hurt", voice_pitch, 0.0, 0.05)
+	hit_taken.emit(from)
+	return true
+
+
+## Override to let go of anything before a hit throws the character.
+func _before_hit() -> void:
+	pass
+
+
+## Seconds left before this character can be hit again.
+func grace_left() -> float:
+	return _grace
+
+
 ## Makes a puppet character jump on its next physics tick.
 func puppet_jump() -> void:
 	_puppet_jump_pressed = true
@@ -271,7 +340,10 @@ func _physics_process(delta: float) -> void:
 	var move_dir := Vector3.ZERO
 	var jump_pressed := false
 	var jump_held := false
-	if frozen or anchored:
+	_stagger = maxf(_stagger - delta, 0.0)
+	_grace = maxf(_grace - delta, 0.0)
+	_shield = maxf(_shield - delta, 0.0)
+	if frozen or anchored or _stagger > 0.0:
 		_speed_mult = 1.0
 	elif puppet:
 		_speed_mult = 1.0
@@ -333,11 +405,14 @@ func _physics_process(delta: float) -> void:
 	# Horizontal movement.
 	var hvel := Vector3(velocity.x, 0.0, velocity.z)
 	if not diving:
-		var target := move_dir * move_speed * _speed_mult
+		var target := move_dir * move_speed * _speed_mult + wind
 		var steering := move_dir.length_squared() > 0.001
 		var accel := air_acceleration if steering else air_drag
 		if on_floor:
 			accel = acceleration if steering else friction
+		if _stagger > 0.0:
+			# Thrown by a hit: the knockback carries on with little drag.
+			accel = air_drag
 		hvel = hvel.move_toward(target, accel * delta)
 		velocity.x = hvel.x
 		velocity.z = hvel.z
@@ -372,6 +447,8 @@ func _physics_process(delta: float) -> void:
 		_sfx("whoosh")
 	_was_hovering = is_hovering
 	_update_blob_shadow()
+	_update_daze(delta)
+	wind = Vector3.ZERO
 	if player_controlled or puppet:
 		_record_trail(TrailPoint.Kind.WALK, now_on_floor)
 
@@ -419,6 +496,33 @@ func _start_jump(strength: float, air_jump: bool, move_dir: Vector3) -> void:
 func _sfx(sound_name: String) -> void:
 	# The AI-controlled partner is a bit quieter so the player's own actions stand out.
 	Sfx.play(sound_name, voice_pitch, 0.0 if player_controlled else -8.0)
+
+
+## Three stars that circle the head while a hit's grace lasts. Built here so
+## both characters get them.
+func _make_daze() -> void:
+	_daze = Node3D.new()
+	_daze.position = Vector3.UP * daze_height
+	_daze.top_level = false
+	add_child(_daze)
+	var mat := Toon.glow(Color(1.0, 0.85, 0.35))
+	for i in 3:
+		var a := TAU * i / 3.0
+		var star := MeshInstance3D.new()
+		star.mesh = Toon.star(0.07, 0.03, 0.03)
+		star.material_override = mat
+		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		star.position = Vector3(cos(a) * 0.32, 0.0, sin(a) * 0.32)
+		_daze.add_child(star)
+	_daze.visible = false
+
+
+func _update_daze(delta: float) -> void:
+	_daze.visible = _grace > 0.0
+	if _daze.visible:
+		_daze.rotation.y += delta * 6.0
+		var s := minf(_grace / 0.3, 1.0)
+		_daze.scale = Vector3.ONE * s
 
 
 func _make_blob_shadow() -> void:
@@ -510,13 +614,15 @@ func _update_visual(delta: float, horizontal_speed: float) -> void:
 
 
 func _respawn() -> void:
-	global_position = _safe_position + Vector3.UP * 0.5
+	global_position = (checkpoint if player_controlled else _safe_position) + Vector3.UP * 0.5
 	velocity = Vector3.ZERO
 	if air_hold > 0.0 or dive_speed > 0.0:
 		action = ""
 	air_hold = 0.0
 	dive_speed = 0.0
 	_squash = Vector3.ONE * 0.2
+	_stagger = 0.0
+	_shield = RESPAWN_SHIELD
 	reset_physics_interpolation()
 	Fx.dust(self, global_position, 10, true)
 	_sfx("pop")
@@ -527,9 +633,11 @@ func _respawn() -> void:
 
 
 ## Teleport to a spot and treat it as safe ground (used for level spawns).
+## It becomes the checkpoint too, until a lantern is lit.
 func place_at(pos: Vector3) -> void:
 	global_position = pos
 	_safe_position = pos
+	checkpoint = pos
 	velocity = Vector3.ZERO
 	reset_physics_interpolation()
 

@@ -6,8 +6,9 @@
 
 - Started in Xogot on an iPad and continued in desktop Godot 4.7.2 on Windows. Steps 1 and 2 of the redesign and the first slice of step 3 are on main. Ces checked step 1 in Xogot; the work since hasn't been run there yet. The second slice of step 3, The Midway, is built and waiting on Ces's review (see below).
 - Three playable levels: Lantern Rock (id `sky`), The Engine Yard (id `workshop`) and The Midway (id `midway`). `Levels.LIST` holds all eight; levels 4 to 8 have an empty `scene`, so they show as "Coming soon". Saved progress is keyed by id, so ids stay fixed when a level is renamed.
-- The title, game and showcase scenes run without script errors on desktop under both renderers, and `dev/mechanics_test.tscn` passes its 67 checks. A scripted run through The Midway in the game scene, from the striker to the goal, passed on desktop.
-- Ces's first playtest notes (2026-12-16) are worked through and waiting on Ces's review, uncommitted (see Playtest fixes below).
+- The lobby (`title.tscn`), game and showcase scenes run without script errors on desktop under both renderers, and `dev/mechanics_test.tscn` passes its 95 checks. A scripted run through The Midway in the game scene, from the striker to the goal, passed on desktop with the hazards in.
+- Jeopardy and the lobby main menu are built, uncommitted and waiting on Ces's review (see Jeopardy and the lobby below). The web build hasn't been re-exported with them.
+- Ces's first playtest notes (2026-12-16) are worked through and on main at 0c02004, waiting on Ces's review (see Playtest fixes below).
 - Known issue: closing a part card logs `ERROR: Condition "p_elem->_root" is true` (from `self_list.h`) twice as the game unpauses. The Engine Yard does it too at commit 5f710a9. A plain pause and unpause doesn't, and nor does a card shown without a pickup, so something the pickup leaves running is involved. Nothing visible goes wrong. Cause not found.
 - No CI. The one export preset is `Web`, for the Xogot Jam 5 entry (below); `SCOPE.md` rules out other exported builds. The target is playing it in Xogot on the iPad, and done is eight levels with The Big Top last.
 - Remote: public repo github.com/ces0491/bud (origin). Ces confirms before each commit and push.
@@ -52,7 +53,23 @@ Ces played the first three levels on desktop on 2026-12-16. What changed:
 - **Shine:** `Toon.make_surface` has no highlight now; grass and leaves showed hard white discs.
 - **Background:** `dusk_sky.gdshader` replaces each scene's procedural sky (glow round the sun, high streaks, two ranges of storm-cloud towers on the horizon). The cloud sea planes are 2000 m, fog fades to the sea's colour, and the Engine Yard's dark floor slab is gone, so the yard sits over the storm like the other levels, its smokestacks rising out of the clouds. Frame rates under Compatibility on desktop matched the previous commit within noise.
 - **Music:** a new tune in C major, ragtime-style, with an F minor and an A minor turn, and less wobble in the calliope and organ. WAVs of the four arrangements were rendered for Ces to judge.
-- **Not built, waiting on Ces:** jeopardy (the game has no health, hazards or timer; a fall respawns at the last safe spot) and main-menu additions (How to play, Credits, settings on the title). Either changes `SCOPE.md`.
+- **Jeopardy and a main menu:** Ces asked where the jeopardy was and whether there was a main menu. Both were built next (below), and `SCOPE.md` gained a Done item for each.
+
+## Jeopardy and the lobby
+
+Ces chose on 2026-12-16, from the options offered:
+
+- **Jeopardy:** hazards with checkpoint lanterns, gears knocked loose on a hit, and the Barker's wind-up minions. Health, lives and game over were left out. A hit knocks the character back and scatters up to three gears, which go back where they were found unless grabbed within five seconds. Raff's punch or slam scraps a wind-up and Bud's scan jams it.
+- **Main menu:** a cinematic lobby, the fairground at dusk with Raff and Bud on a stage, where each page has its own spot in the fair.
+
+What the code doesn't make obvious:
+
+- Each character keeps its own checkpoint. With one shared lantern, Raff could skip The Midway's steps puzzle: Bud lights the bandstand lantern after springing up, and Raff falling would then come back on the bandstand.
+- After a respawn a character can't be hit for 1.5 s, because it could land beside the vent or coil that just hit it.
+- Only the character you control, or a test puppet, can be hit. The follow AI can't dodge.
+- Placements: Lantern Rock has a gust across the bridge, a wind-up on the plaza and two lanterns. The Engine Yard has three steam vents and three lanterns. The Midway has two wind-ups, two spark coils and three lanterns. A hint introduces each kind of hazard where it first appears.
+- The credits name Ces by the public handle ces0491 and say most of the code, the model scripts and the writing are by Claude, directed, reviewed and tested by Ces. Settings has only the music and sound volumes.
+- The lobby's camera spots are `SPOTS` in `lobby.gd`. `_frame()` turns the camera so the page's subject sits `frac` of the way across the screen at any aspect ratio, which keeps the left side clear for the menu at the iPad's 4:3 as well as 16:9. The wheel, noticeboard and booth in `title.tscn` are turned to face their page's camera spot, so moving a spot means turning its piece too.
 
 ## Xogot Jam 5
 
@@ -89,7 +106,7 @@ Start-Process $env:GODOT -ArgumentList '--path','.','--resolution','1280x800','-
 Select-String -Path $err -Pattern 'SCRIPT ERROR|^ERROR|^WARNING'
 ```
 
-Do the same for `title.tscn` and `dev/showcase.tscn`. Any of them can log the audio leak at exit described under Gotchas, depending on whether a sound is playing when it quits; `title.tscn` usually does, because its music is ready within about a second. Run directly, `main.tscn` plays the profile's current level (`sky` with no saved profile).
+Do the same for `title.tscn` and `dev/showcase.tscn`. Any of them can log the audio leak at exit described under Gotchas, depending on whether a sound is playing when it quits. Run directly, `main.tscn` plays the profile's current level (`sky` with no saved profile).
 
 The mechanics test runs headless and exits with code 1 on any failure. The level tour has to run windowed:
 
@@ -144,7 +161,9 @@ Exports are deterministic, so a refactor that shouldn't change a model can be ch
 - The web build has no system fonts, so a character missing from Barlow Condensed can't be drawn there, though desktop and iPad fill it in from the system. Check new non-ASCII text against the font, or draw it as a shape the way `StarIcon` draws ★ and ☆.
 - The web export writes PNGs into `export/web/`, which Godot imports as project files unless `export/.gdignore` is there.
 - Release web templates refuse a scene path on the command line, so the web build can't open a dev scene. To try a later level there, put a `profile.cfg` with the earlier levels done into the page's IndexedDB (database `/userfs`, store `FILE_DATA`, key `/userfs/godot/app_userdata/Bud/profile.cfg`, value `{timestamp, mode: 33206, contents}` with the file's bytes) from a page on the same origin, then reload the game.
-- Throwaway `-s` scripts that pick up a part or finish a level save the desktop profile (`add_part()` and `record_result()` save). Back up `user://profile.cfg` before such a run and put it back after.
+- Throwaway `-s` scripts that pick up a part, finish a level or start one from the lobby save the desktop profile (`add_part()`, `record_result()` and the lobby's `_start_level()` save). Back up `user://profile.cfg` before such a run and put it back after.
+- A typed array can't take a ternary of array literals: `var a: Array[String] = ["x"] if c else ["y"]` fails at runtime with "Trying to assign an array of type "Array"". Declare it empty and `assign()` the literal.
+- Particles cast shadows by default. The steam vent's and the gust's particles turn them off, because the steam column drew a dark patch under itself.
 - A capture helper that awaits frames before saving has to be awaited itself. Called without `await`, the script carries on, the still shows a later state, and the last one never saves because `quit()` runs first.
 - Solid decor next to a wall (tents, lamp posts, signs) is a step up for Raff's double jump, which tops out at about 2.9 m. Keep it clear of walls he isn't meant to get over. Bud's full spring with hover goes higher and much further, so a ledge meant for Bud alone needs fences that run well past it, or a roof like the Midway's booth.
 - `Palette.SIGNAL` is the colour of primary buttons (`UiStyle.PRIMARY`), so a level card in that colour hides its Play button.
