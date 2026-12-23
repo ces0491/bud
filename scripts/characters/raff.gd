@@ -5,7 +5,12 @@ extends PlayableCharacter
 ## shearling collar, a long orange scarf, and a salvaged brass gauntlet on his
 ## right arm. The gauntlet is his signature move: a heavy punch. With the high
 ## striker's weight bolted on (the "slam" part), punching in mid-air slams him
-## straight down onto whatever's below.
+## straight down onto whatever's below. With a gondola clamp on it (the
+## "clamp" part), the gauntlet lifts Bud overhead, and the next press throws
+## him.
+
+## Bud has been thrown, and the game scene hands the controls to him.
+signal threw_partner
 
 const SKIN := Color(0.8, 0.57, 0.42)
 const PLASTER := Color(0.95, 0.82, 0.66)
@@ -45,6 +50,15 @@ const SLAM_HOLD := 0.14
 const SLAM_SPEED := 24.0
 ## How far from where a slam lands it still knocks things, in metres.
 const SLAM_REACH := 1.6
+## How close Bud has to be for Raff to pick him up, in metres.
+const LIFT_REACH := 2.3
+## A throw: forward and upward speed (m/s). It takes Bud higher than his
+## spring does (the mechanics test measures it), and his hover carries him
+## further on the way down.
+const THROW_SPEED := 7.5
+const THROW_LIFT := 12.0
+## Speed while carrying Bud, as a share of a run.
+const CARRY_LOAD := 0.85
 const FIDGETS: Array[String] = ["flex", "neck", "look"]
 ## Expressions: brow offset (y) and tilt for each brow, eye openness, mouth
 ## shape, and whether the eyes are crosses (knocked out).
@@ -83,6 +97,9 @@ var _scarf: Array = []  # Array of Array[Node3D], one per tail, root first
 var _stars: Node3D
 var _vent_mat: StandardMaterial3D
 var _weight: Node3D
+var _clamp: Node3D
+## Bud, while Raff holds him up.
+var _carrying: PlayableCharacter
 
 var _run_phase := 0.0
 var _vent := 0.4
@@ -108,11 +125,23 @@ func _physics_process(delta: float) -> void:
 		velocity.x = push.x
 		velocity.z = push.z
 	super(delta)
+	if _carrying != null and (frozen or _carrying.carried_by != self):
+		drop_partner()
 	if player_controlled and not frozen and Input.is_action_just_pressed("ability"):
-		if can_slam() and not is_on_floor():
-			slam()
-		else:
-			signature()
+		use_ability()
+
+
+## The ability button: throws Bud if he's held, slams in mid-air, lifts Bud
+## when he's close and nothing punchable is, and otherwise punches.
+func use_ability() -> void:
+	if _carrying != null:
+		throw_partner()
+	elif can_slam() and not is_on_floor():
+		slam()
+	elif partner_in_reach() and not _punchable_in_reach():
+		lift_partner()
+	else:
+		signature()
 
 
 func signature() -> void:
@@ -126,14 +155,116 @@ func can_slam() -> bool:
 
 
 func current_ability_label() -> String:
+	if _carrying != null:
+		return "THROW"
 	if can_slam() and not is_on_floor():
 		return "SLAM"
+	if partner_in_reach() and not _punchable_in_reach():
+		return "LIFT"
 	return ability_label
 
 
 func _on_parts_changed() -> void:
 	if _weight:
 		_weight.visible = can_slam()
+	if _clamp:
+		_clamp.visible = can_throw()
+	if not can_throw():
+		drop_partner()
+
+
+# --- Lifting and throwing Bud ----------------------------------------------------
+
+func can_throw() -> bool:
+	return has_part("clamp")
+
+
+func is_carrying() -> bool:
+	return _carrying != null
+
+
+## Whether Bud is close enough, and free, to be picked up.
+func partner_in_reach() -> bool:
+	if not can_throw() or _carrying != null or partner == null or not is_on_floor():
+		return false
+	if not partner.can_be_lifted():
+		return false
+	var to := partner.global_position - global_position
+	return Vector2(to.x, to.z).length() <= LIFT_REACH and absf(to.y) < 0.7
+
+
+## Over his head, in the clamp.
+func carry_point() -> Vector3:
+	return global_position + Vector3.UP * 1.95 + get_facing_direction() * 0.08
+
+
+func lift_partner() -> void:
+	if not partner_in_reach():
+		return
+	_carrying = partner
+	partner.lift_by(self)
+	max_air_jumps = 0
+	load_factor = CARRY_LOAD
+	play_action("lift", 0.3)
+	Sfx.play("lift", 1.0, 0.0, 0.05)
+	Sfx.play("bark", 1.0, -6.0, 0.08)
+
+
+## Throws Bud the way Raff faces, from wherever he is, ground or air.
+func throw_partner() -> void:
+	if _carrying == null:
+		return
+	var thrown := _carrying
+	_let_go()
+	var facing := get_facing_direction()
+	thrown.global_position = carry_point() + facing * 0.3
+	thrown.launch(facing * THROW_SPEED + Vector3.UP * (THROW_LIFT + maxf(velocity.y, 0.0) * 0.5))
+	play_action("throw", 0.42)
+	Sfx.play("whoosh", 1.2, 0.0, 0.0)
+	Fx.dust(self, global_position, 6, true)
+	threw_partner.emit()
+
+
+## Sets Bud down in front of Raff, as when swapping or being hit.
+func drop_partner() -> void:
+	if _carrying == null:
+		return
+	var held := _carrying
+	_let_go()
+	if held.carried_by != self:
+		return
+	var spot := global_position + get_facing_direction() * 0.7
+	var query := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 1.0, spot + Vector3.DOWN * 1.5, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		held.set_down(global_position + Vector3.UP * 0.2)
+	else:
+		held.set_down((hit["position"] as Vector3) + Vector3.UP * 0.1)
+
+
+func _let_go() -> void:
+	_carrying = null
+	max_air_jumps = 1
+	load_factor = 1.0
+
+
+func _before_hit() -> void:
+	drop_partner()
+
+
+func _respawn() -> void:
+	drop_partner()
+	super()
+
+
+## Whether a punch thrown now would land on something.
+func _punchable_in_reach() -> bool:
+	var reach := global_position + get_facing_direction() * PUNCH_REACH + Vector3.UP * 0.8
+	for n: Node in get_tree().get_nodes_in_group("punchable"):
+		var target: Vector3 = n.call("punch_target")
+		if target.distance_to(reach) <= float(n.get("punch_radius")):
+			return true
+	return false
 
 
 ## Hangs a moment at the top, then drops straight down; landing knocks
@@ -305,6 +436,17 @@ func _build_visual(root: Node3D) -> void:
 		_part(_weight, Toon.cylinder(0.066, 0.066, 0.016), m["brass"], Vector3(0, y, 0))
 	_weight.visible = can_slam()
 
+	# The gondola clamp: two brass jaws either side of the fist, for holding
+	# Bud up by his lunchbox.
+	_clamp = _pivot(_fist, _rig.joint("knuckles").position.lerp(Vector3.ZERO, 0.35))
+	var jaw := Toon.metal(BRASS)
+	var bolt := Toon.metal(GUNMETAL.darkened(0.2), 0.6)
+	for side: float in [-1.0, 1.0]:
+		_part(_clamp, Toon.rounded_box(Vector3(0.03, 0.17, 0.06), 0.012, 2), jaw, Vector3(0.0, -0.06, side * 0.125))
+		_part(_clamp, Toon.rounded_box(Vector3(0.05, 0.03, 0.07), 0.01, 2), jaw, Vector3(0.0, -0.15, side * 0.105))
+		_part(_clamp, Toon.cylinder(0.022, 0.022, 0.03), bolt, Vector3(0.0, 0.01, side * 0.125), Vector3(PI / 2, 0, 0))
+	_clamp.visible = can_throw()
+
 	# Stars that circle his head when he's knocked out.
 	_stars = _pivot(_head, Vector3(0, 0.5, 0))
 	for i in 3:
@@ -475,6 +617,22 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 				Sfx.play("cheer", 0.9)
 		else:
 			expr = "smug"
+	elif action == "throw":
+		# Both arms swung through and over, leaning into it.
+		k = 1.0 - exp(-30.0 * delta)
+		expr = "effort" if action_time < 0.2 else "grin"
+		lean = 0.35
+		body_y = -0.06
+		sh_r = Vector3(-1.2, 0, -0.2)
+		el_r = Vector3(-0.1, 0, 0)
+		sh_l = Vector3(-1.3, 0, 0.2)
+		el_l = Vector3(-0.1, 0, 0)
+		hip_l = Vector3(-0.6, 0, 0.12)
+		knee_l = Vector3(0.5, 0, 0)
+		hip_r = Vector3(0.5, 0, -0.12)
+		knee_r = Vector3(0.2, 0, 0)
+		vent = 2.5
+		scarf_lift = 0.9
 	elif action == "hurt":
 		# Thrown back by a hit: arms flung out, leaning away.
 		lean = -0.5
@@ -584,6 +742,19 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 			"look":
 				head = Vector3(-0.1, 0.7, 0)
 				expr = "determined"
+
+	if _carrying != null and action != "throw":
+		# Holding Bud up overhead in both hands, gauntlet underneath.
+		sh_r = Vector3(-2.75, 0, -0.32)
+		el_r = Vector3(-0.55, 0, 0)
+		sh_l = Vector3(-2.75, 0, 0.32)
+		el_l = Vector3(-0.55, 0, 0)
+		head = Vector3(-0.15, head.y, head.z)
+		if action == "lift":
+			expr = "effort"
+			body_y = -0.12
+		elif action == "":
+			expr = "grin" if t < 0.1 else "determined"
 
 	# Apply.
 	_last_knuckles = _knuckles.global_position

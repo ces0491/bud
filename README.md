@@ -4,7 +4,8 @@ A 3D co-op platformer for all ages, made with **Godot 4.7** (Mobile renderer). R
 scavenger with a brass gauntlet, and Bud, a robot dog who ran away from a travelling sky carnival
 called the Stormfair, work through levels that need both of them. You swap between them to solve
 puzzles. The Stormfair's ringmaster, the Barker, kept some of Bud's parts, and each one Bud gets back
-restores an ability. Raff's gauntlet picks up a ground slam on the way.
+restores an ability. Raff's gauntlet picks up a ground slam and a clamp for throwing Bud on the way.
+There are eight levels, and the story ends with the two of them walking out of the Big Top.
 
 Everything in the game (characters, levels, effects, sound effects and music) is built in code from
 simple shapes and synthesised audio. There are two exceptions:
@@ -52,7 +53,7 @@ puts `fonts/OFL.txt` in the build alongside the font.
 | Move | WASD / arrows | Left stick | Floating joystick (left side) |
 | Jump (hold to hover as Bud) | Space | A / Cross | JUMP |
 | Swap Raff / Bud | Tab, C | Y / Triangle, RB | SWAP |
-| Ability: punch, or slam in mid-air (Raff); scan, plug in, or hold to wind the spring (Bud) | X, Shift | X / Square | PUNCH / SLAM / SCAN / PLUG / SPRING |
+| Ability: punch, slam in mid-air, or lift and throw Bud (Raff); scan or bark, plug in, hold to wind the spring, or hold to pull iron (Bud) | X, Shift | X / Square | PUNCH / SLAM / LIFT / THROW / SCAN / BARK / PLUG / SPRING / PULL |
 | Camera | Q / E / R / F, right-mouse drag | Right stick | Drag on right side |
 | Pause | Escape | Start | II button |
 
@@ -69,7 +70,8 @@ Input Map). Touch buttons press the same actions.
 ## Game flow
 
 `title.tscn` (the lobby) → `main.tscn` (loads the chosen level) → Level Complete → next level, or
-back to the lobby on the Big Wheel
+back to the lobby on the Big Wheel. Finishing the last level, The Big Top, plays the ending cards
+(`ENDING` in `main.gd`) before Level Complete.
 
 - The lobby is a fairground on its own rock. It opens with the camera coming in over the clouds as
   the BUD sign flickers on; any key, click or tap skips that. Its menu is a stack of tickets: Continue
@@ -94,10 +96,15 @@ scenes/
   levels/playground.tscn   Level 1: Lantern Rock
   levels/workshop.tscn     Level 2: The Engine Yard
   levels/midway.tscn       Level 3: The Midway
+  levels/mirrors.tscn      Level 4: The Hall of Mirrors
+  levels/ghost_train.tscn  Level 5: The Ghost Train
+  levels/big_wheel.tscn    Level 6: The Big Wheel
+  levels/rigging.tscn      Level 7: The Rigging
+  levels/bigtop.tscn       Level 8: The Big Top
   sunny_day.tres           The Environment every level and the lobby share: day sky, light fog, glow
 scripts/
   autoload/                Global singletons (see below)
-  characters/              PlayableCharacter base, Raff, Bud, BudScreen, ModelRig
+  characters/              PlayableCharacter base, Raff, Bud, BudScreen, ModelRig, LampBeam
   dev/                     Showcase, mechanics test and level tour scripts
   level/                   Gameplay pieces (platforms, switches, crates, gates, gears, goal...)
   level/decor/             Scenery only, no gameplay (trees, tents, lamps, clouds, the distant Stormfair...)
@@ -131,10 +138,10 @@ shaders/
 | Name | Purpose |
 | --- | --- |
 | `GameInput` | Registers all input actions |
-| `PlayerProfile` | Current level, per-level progress and the parts found. Saved to `user://profile.cfg` |
+| `PlayerProfile` | Current level, per-level progress and the parts found. Saved to `user://profile.cfg`, except in a run started with `-- --level=<id>` |
 | `Settings` | Music / SFX volume and audio buses. Saved to `user://settings.cfg`. Must load before `Sfx` and `Music` |
 | `Sfx` | Synthesised sound effects: `Sfx.play("jump")` |
-| `Music` | Synthesised background music (a brass band playing one march-time tune in C major, in four arrangements), generated on a worker thread: `Music.play("level")` |
+| `Music` | Synthesised background music (a brass band playing one march-time tune in major, in nine arrangements listed at the top of `music.gd`), generated on a worker thread, or on the web build, which has no threads, a few milliseconds a frame on the main thread: `Music.play("level")` |
 
 Save data lives in `user://`, so it is per device and not part of the repo.
 
@@ -155,7 +162,9 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   freezes the game for a moment (`Fx.hit_stop()`) and shakes the camera. Anything punchable joins the `punchable` group and has `punch_radius`, `punch_target()` and
   `punched(by)`. With the striker weight bolted on, the Ability in mid-air slams him straight down;
   where he lands, anything in the `slammable` group (`slam_radius`, `slam_target()`, `slammed(by)`) is
-  set off and anything punchable beside him is punched.
+  set off and anything punchable beside him is punched. With the clamp, the Ability beside Bud lifts
+  him overhead and the next one throws him, high enough to reach a ledge neither can jump to (about
+  5 m up).
 - **Bud** is small (fits 0.9 m tunnels) and **scans**. His Ability is a radar sweep that reveals
   hidden gears in range, or shows a trail of sparks toward a part or a hidden gear further off.
   Following along, he picks up hidden gears close by on his own. With his jets back he hovers while
@@ -163,7 +172,10 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   (`socket_in_reach()`); he stays put, powering it, until he's walked away. With his spring back,
   holding the Ability winds it while he crouches, and letting go jumps him: the longer the wind, the
   higher the jump, and a full wind clears more than Raff's double jump. A tap still scans. Until then
-  a rusty pipe stands in for that leg. He's built from scrap: a lunchbox body, an old TV for a head
+  a rusty pipe stands in for that leg. With his lamp back, his screen shines inside a `DarkArea` and
+  throws a beam (`LampBeam`) that bounces off mirrors onto lamp sensors. With his speaker back, the
+  tap barks instead of scanning: it breaks glass, rings bells and flattens ghosts in range (11 m) and
+  in sight. With his magnet back, holding the Ability pulls an iron cart along its rail toward him. He's built from scrap: a lunchbox body, an old TV for a head
   whose face is drawn on a 32x24 pixel screen (`BudScreen`), a radar-dish ear, one spring leg and a
   cable tail with a plug.
 - **Parts:** `Parts.LIST` names each part, whose it is (`who`: Bud, or Raff's gauntlet), the level
@@ -172,8 +184,14 @@ Save data lives in `user://`, so it is per device and not part of the repo.
   profile's at level start and on each pickup, and the characters turn their abilities and the
   matching meshes on or off: Bud's cans, tail, and spring or peg, and the weight on Raff's gauntlet.
   A level's goal stays locked until its parts are found, and a part already in the profile is removed
-  from the level, shutting down any ride it ran. Run the game with `-- --all-parts` to have every part
-  without saving any.
+  from the level, shutting down any ride it ran, unless the part has `rides_stay_stopped` off (the
+  Big Wheel, which the level can't be finished without). Run the game with `-- --all-parts` to have
+  every part without saving any, and add `--level=<id>` to play that level straight from
+  `main.tscn` without saving anything that run:
+
+  ```
+  godot --path . res://scenes/main.tscn -- --all-parts --level=bigtop
+  ```
 - **Hazards and hits:** steam vents, spark coils, storm gusts and the Barker's wind-ups can hit the
   character you control (the partner following along is never hit). `take_hit(from)` knocks it back,
   staggers it and shows stars over its head, and it can't be hit again for a moment. Each hit knocks
@@ -227,10 +245,15 @@ that its switches, sockets and parts reach what they work (`targets`, and `stops
 checks that each part is in its level. It also checks the hazards, hits, loose gears, lanterns and
 wind-ups on the test floor, and a hit in the game scene. It prints one
 line per check and exits with code 1 if any fail, including when a script error cuts a check
-short:
+short. Each level from the Hall of Mirrors on also has a walkthrough that plays its puzzles in
+order in the level itself, and a reach check measures Raff's longest double jump and Bud's longest
+jump and hover and spring and hover, against the gaps that are meant to stop them. `--only=` with
+comma-separated words runs only the groups whose names contain one of them (case ignored), which
+saves time on a slow machine:
 
 ```
 godot --headless --path . res://scenes/dev/mechanics_test.tscn
+godot --headless --path . res://scenes/dev/mechanics_test.tscn -- --only=reach,"Big Top"
 ```
 
 `scenes/dev/level_tour.tscn` saves stills of each level from fixed camera spots, with Raff and Bud at
@@ -264,13 +287,22 @@ Each script holds its character's joint positions, meshes and skinning. The shap
 | `appear_group.gd` | Node3D | Children stay hidden until `activate()`, then pop up one by one |
 | `paw_switch.gd` | Area3D | Paw plate that only Bud can press, while the player controls him. Calls `activate()` on `targets` |
 | `power_socket.gd` | StaticBody3D | Socket for Bud's tail plug, facing local +Z. Calls `activate()` on `targets` when he plugs in and `deactivate()` when he pulls out |
-| `bud_part.gd` | Area3D | A part (`part_id`) under a beam of light. Either character picks it up. `hidden_until_activated` keeps it out of sight until `activate()` drops it in; taking it calls `deactivate()` on the rides in `stops` |
+| `bud_part.gd` | Area3D | A part (`part_id`) under a beam of light. Either character picks it up. `hidden_until_activated` keeps it out of sight until `activate()` drops it in; taking it calls `deactivate()` on the rides in `stops`. With `rides_stay_stopped` off, a later visit finds those rides running |
 | `scrap_crate.gd` | StaticBody3D | Solid until Raff punches it. Put a gear inside for a reward |
 | `high_striker.gd` | StaticBody3D | Raff's punch rings the bell and calls `activate()` on `targets` |
 | `cracked_boards.gd` | StaticBody3D | Rotten boards (`slammable`). Raff's slam breaks them, then calls `activate()` on `targets` |
 | `slam_plate.gd` | StaticBody3D | Strength-test plate (`slammable`). Raff's slam presses it for good and calls `activate()` on `targets` |
 | `carousel.gd` | AnimatableBody3D | Carousel that carries whoever stands on its deck, open above the deck so the camera can follow. `deactivate()` winds it down |
 | `gate.gd` | StaticBody3D | Iron portcullis. Opens after `switches_needed` `activate()` calls. The posts and beam stay solid, so the camera finds its way under or over the beam |
+| `fold_panel.gd` | AnimatableBody3D | Hinged panel (bridge, step, trapdoor, screen) turning between `rest_angle` and `fold_angle` about its +Z edge on `activate()`. With `cycle` it folds on a timer, rattling first; with `mirror` its face reflects Bud's beam while it stands up |
+| `magnet_cart.gd` | AnimatableBody3D | Iron cart on a `rail` that Bud's magnet pulls toward him, stopping short of him. Carries riders |
+| `big_wheel.gd` | Node3D | Turning wheel whose gondolas stay level and carry riders. `deactivate()` stops it |
+| `dark_area.gd` | Area3D | Box (origin at its bottom) where the lights are down and Bud's lamp shines |
+| `lamp_mirror.gd` | StaticBody3D | Mirror on a stand that bounces Bud's beam. Raff's punch turns it by `turn_step` unless `fixed` |
+| `lamp_sensor.gd` | StaticBody3D | Lens that lights after Bud's beam rests on it from the front, then calls `activate()` on `targets` |
+| `glass_pane.gd` | StaticBody3D | Glass too thick to punch. Bud's bark breaks it and calls `activate()` on `targets` |
+| `show_bell.gd` | StaticBody3D | Bell out of reach. Bud's bark rings it and calls `activate()` on `targets` |
+| `popup_ghost.gd` | Node3D | Plywood ghost that springs up from the floor every `period` and knocks away whoever is over it. A punch or bark flattens it for a while; `deactivate()` lays it flat for good |
 | `gear.gd` | Area3D | Collectible. `hidden = true` keeps it invisible until Bud's scan finds it |
 | `bounce_pad.gd` | Area3D | Carnival drum that throws characters upward |
 | `goal_flag.gd` | Area3D | Level goal (group `goal`); triggers the finish celebration. While `locked_hint` is set it shows that instead |
@@ -302,8 +334,10 @@ Characters use physics **layer 2**; the world uses **layer 1**. Gameplay areas u
    name in `music`.
 5. Optional: add camera spots for it to `VIEWS` in `scripts/dev/level_tour.gd`.
 
-Levels 4 to 8 (The Hall of Mirrors, The Ghost Train, The Big Wheel, The Rigging and The Big Top) are
-already in the list with an empty `scene` ("Coming soon").
+One character reaching the goal finishes the level and brings the other along, so the way to the
+goal has to need both of them right to the end. In The Big Wheel and The Big Top the flag is behind
+a gate that only Raff's slam opens, up where only Bud can get him. A level with an empty `scene`
+shows as "Coming soon" in the level select.
 
 ## Conventions
 

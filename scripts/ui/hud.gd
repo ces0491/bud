@@ -10,6 +10,7 @@ signal levels_pressed
 signal next_level_pressed
 ## A broadcast went up for this long; Bud's screen shows the Barker meanwhile.
 signal broadcast_started(seconds: float)
+signal card_closed
 
 var _who: Label
 var _gears: Label
@@ -260,7 +261,7 @@ func _close_pause() -> void:
 
 ## A paused card with a title, a paragraph and an optional tip under it: a
 ## level's intro, or a part Bud has found. `on_done` runs when it's closed.
-func show_card(title: String, story_text: String, tip_text: String, on_done: Callable) -> void:
+func show_card(title: String, story_text: String, tip_text: String, on_done: Callable, button_text: String = "Go") -> void:
 	_card_done = on_done
 	get_tree().paused = true
 	_set_touch_visible(false)
@@ -283,7 +284,7 @@ func show_card(title: String, story_text: String, tip_text: String, on_done: Cal
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(row)
-	row.add_child(UiStyle.button("Go", UiStyle.PRIMARY, UiStyle.INK, _close_card, Vector2(260, 76), 32))
+	row.add_child(UiStyle.button(button_text, UiStyle.PRIMARY, UiStyle.INK, _close_card, Vector2(260, 76), 32))
 	UiStyle.pop_in(card, _card_layer)
 
 
@@ -297,6 +298,7 @@ func _close_card() -> void:
 	get_tree().paused = false
 	if _card_done.is_valid():
 		_card_done.call()
+	card_closed.emit()
 
 
 # --- Level complete ---------------------------------------------------------------

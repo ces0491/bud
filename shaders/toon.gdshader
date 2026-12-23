@@ -3,7 +3,8 @@ render_mode cull_back;
 // Stylised lighting for characters, props and scenery: soft wrapped light
 // with cool tinted shadows, a crisp highlight, a sky-coloured sheen on edges
 // and a little warm bounce light from below. Multiplies by vertex/instance
-// COLOR.
+// COLOR. With `darkness` set (DarkArea does it), the surface goes dark except
+// near Bud's lamp and where its beam ends.
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform vec4 shade_tint : source_color = vec4(0.4, 0.38, 0.6, 1.0);
@@ -14,6 +15,12 @@ uniform vec4 rim_color : source_color = vec4(0.85, 0.92, 1.0, 1.0);
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.25;
 uniform float bounce_light : hint_range(0.0, 1.0) = 0.2;
 uniform float emission_strength = 0.0;
+// How dark the surface is away from Bud's lamp: 0 is fully lit, 1 is black.
+uniform float darkness : hint_range(0.0, 1.0) = 0.0;
+// Bud's lamp and the end of its beam: xyz is the position and w the radius
+// they light, 0 while off. Bud sets them; they're declared in project.godot.
+global uniform vec4 lamp_glow;
+global uniform vec4 beam_glow;
 
 // Compatibility (the web build) hands light() a sun or fill LIGHT_COLOR pi
 // times stronger than Mobile does, so lit surfaces there came out washed out.
@@ -36,15 +43,23 @@ vec3 vertex_tint(vec3 c) {
 #endif
 }
 
+// How much of the light reaches a surface at world position `p` in the dark.
+float lamp_light(vec3 p) {
+	float a = lamp_glow.w > 0.0 ? 1.0 - smoothstep(lamp_glow.w * 0.4, lamp_glow.w, distance(p, lamp_glow.xyz)) : 0.0;
+	float b = beam_glow.w > 0.0 ? 1.0 - smoothstep(beam_glow.w * 0.3, beam_glow.w, distance(p, beam_glow.xyz)) : 0.0;
+	return mix(1.0 - darkness, 1.0, max(a, b));
+}
+
 void fragment() {
-	vec3 base = albedo.rgb * vertex_tint(COLOR.rgb);
+	float seen = darkness > 0.0 ? lamp_light((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz) : 1.0;
+	vec3 base = albedo.rgb * vertex_tint(COLOR.rgb) * seen;
 	ALBEDO = base;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	vec3 world_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float not_floor = 1.0 - smoothstep(0.6, 0.95, world_n.y);
-	vec3 rim = rim_color.rgb * fresnel * rim_strength * not_floor;
+	vec3 rim = rim_color.rgb * fresnel * rim_strength * not_floor * seen;
 	float below = clamp(-world_n.y, 0.0, 1.0);
 	vec3 bounce = base * vec3(1.0, 0.82, 0.7) * bounce_light * below;
 	EMISSION = base * emission_strength + rim + bounce;

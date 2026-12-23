@@ -8,7 +8,11 @@ extends PlayableCharacter
 ## with his soup-can jets back he hovers while Jump is held, with his tail
 ## plug back he can plug into a socket to power whatever it runs, and with his
 ## spring back, holding the ability button winds it for a high jump. Until
-## then a length of pipe stands in for the spring.
+## then a length of pipe stands in for the spring. With his screen lamp back,
+## his screen lights dark places and throws a beam that bounces off mirrors
+## (see LampBeam and DarkArea). With his speaker back, his scan comes with a
+## bark that breaks glass and rings bells from a distance. With his magnet
+## back, holding the ability button near iron on a rail pulls it to him.
 
 const PAINT := Color(0.72, 0.2, 0.17)
 const CREAM := Color(0.93, 0.86, 0.7)
@@ -39,6 +43,15 @@ const WIND_FULL := 0.55
 ## they rise about 1.7 m and 3.8 m; Raff's jump and air jump reach about 2.9 m.
 const SPRING_MIN := 9.0
 const SPRING_MAX := 13.5
+## How far a bark carries, from his screen, in metres.
+const BARK_RANGE := 11.0
+## How far off, and how far either side of where he faces, iron can be for
+## the magnet to take hold of it.
+const MAGNET_REACH := 10.0
+const MAGNET_CONE := deg_to_rad(50.0)
+## How far round him the lamp lights the dark, and round where its beam ends.
+const LAMP_RADIUS := 6.5
+const BEAM_END_RADIUS := 2.4
 
 var _rig: ModelRig
 var _body: Node3D
@@ -89,6 +102,16 @@ var _wind_click := 0.0
 var _plug_rest := Vector3.ZERO
 var _socket: PowerSocket
 var _broadcast_left := 0.0
+var _hood: Node3D
+var _speaker: Node3D
+var _magnet: Node3D
+var _beam: LampBeam
+var _lamp_light: OmniLight3D
+var _lamp_on := false
+## The iron his magnet holds while the ability button is down.
+var _pulling: Node3D
+var _pull_time := 0.0
+var _pull_fx := 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -99,14 +122,17 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	_scan_cooldown = maxf(_scan_cooldown - delta, 0.0)
 	_broadcast_left = maxf(_broadcast_left - delta, 0.0)
+	_update_lamp()
 	if frozen or puppet:
 		return
 	if player_controlled:
 		if Input.is_action_just_pressed("ability"):
 			use_ability()
 		_update_wind(delta)
+		_update_pull(delta)
 	else:
 		_winding = false
+		_stop_pull()
 		# Following along, Bud's dish picks up hidden gears by itself.
 		_auto_scan_timer -= delta
 		if _auto_scan_timer <= 0.0:
@@ -124,16 +150,24 @@ func signature() -> void:
 
 
 ## The ability button: unplugs if he's plugged in, plugs into a socket in
-## reach, starts winding the spring if he has it and is standing, and
-## otherwise scans. A wound spring that's let go quickly scans instead (see
+## reach, takes hold of iron in reach with his magnet, starts winding the
+## spring if he has it and is standing, and otherwise scans. Let go quickly,
+## the magnet or the spring scans instead (see _update_pull() and
 ## _update_wind()).
 func use_ability() -> void:
+	if carried_by != null:
+		return
 	if _socket != null:
 		unplug()
 		return
 	var socket := socket_in_reach()
+	var iron := magnet_in_reach()
 	if socket != null:
 		plug_into(socket)
+	elif iron != null:
+		_pulling = iron
+		_pull_time = 0.0
+		_pull_fx = 0.0
 	elif can_spring() and is_on_floor():
 		_winding = true
 		_wind = 0.0
@@ -149,7 +183,15 @@ func current_ability_label() -> String:
 		return "PLUG"
 	if _winding and _wind >= WIND_TAP:
 		return "SPRING"
+	if _pulling != null or magnet_in_reach() != null:
+		return "PULL"
+	if has_part("speaker"):
+		return "BARK"
 	return ability_label
+
+
+func can_be_lifted() -> bool:
+	return super() and _socket == null and not _winding and _pulling == null
 
 
 func can_spring() -> bool:
@@ -202,14 +244,134 @@ func _update_wind(delta: float) -> void:
 		spring_jump(charge)
 
 
-## Creeps while winding, so he can still turn to aim.
+## Creeps while winding or pulling, so he can still turn to aim.
 func _get_player_move() -> Vector3:
 	var move := super()
-	return move * 0.2 if _winding else move
+	return move * 0.2 if _winding or _pulling != null else move
+
+
+# --- Magnet --------------------------------------------------------------------
+
+## The nearest iron his magnet can take hold of, roughly ahead of him: a node
+## in the "magnetic" group, with magnet_point() and pull_toward(pos, delta).
+func magnet_in_reach() -> Node3D:
+	if not has_part("magnet") or carried_by != null:
+		return null
+	var facing := get_facing_direction()
+	var ahead := Vector2(facing.x, facing.z)
+	var best: Node3D = null
+	var best_dist := MAGNET_REACH
+	for node in get_tree().get_nodes_in_group("magnetic"):
+		var iron := node as Node3D
+		var to: Vector3 = (iron.call("magnet_point") as Vector3) - global_position
+		if absf(to.y) > 3.5:
+			continue
+		var flat := Vector2(to.x, to.z)
+		var dist := flat.length()
+		if dist > best_dist:
+			continue
+		if dist > 1.2 and absf(ahead.angle_to(flat)) > MAGNET_CONE:
+			continue
+		best = iron
+		best_dist = dist
+	return best
+
+
+func is_pulling() -> bool:
+	return _pulling != null and _pull_time >= WIND_TAP
+
+
+## Pulls while the button is held; a quick tap scans instead.
+func _update_pull(delta: float) -> void:
+	if _pulling == null:
+		return
+	if not is_instance_valid(_pulling) or anchored or not has_part("magnet") or not is_on_floor():
+		_stop_pull()
+		return
+	_pull_time += delta
+	if Input.is_action_pressed("ability"):
+		if _pull_time < WIND_TAP:
+			return
+		var at: Vector3 = _pulling.call("magnet_point")
+		var to := at - global_position
+		set_facing(atan2(to.x, to.z))
+		_pulling.call("pull_toward", global_position, delta)
+		_pull_fx -= delta
+		if _pull_fx <= 0.0:
+			_pull_fx = 0.12
+			var from := _magnet.global_position
+			for i in 4:
+				var f := randf()
+				Fx.sparkle(self, from.lerp(at, f), Palette.NEON_PINK if i % 2 == 0 else Palette.GLOW_TEAL, 2)
+			Sfx.play("hum", 1.0 + randf() * 0.1, -6.0, 0.0)
+		return
+	var tapped := _pull_time < WIND_TAP
+	_stop_pull()
+	if tapped:
+		scan()
+
+
+func _stop_pull() -> void:
+	if _pulling != null and is_instance_valid(_pulling) and _pulling.has_method("release"):
+		_pulling.call("release")
+	_pulling = null
+
+
+# --- Lamp ----------------------------------------------------------------------
+
+## The dark room or tunnel he's in, if any.
+func _dark_area() -> DarkArea:
+	for node in get_tree().get_nodes_in_group("dark_areas"):
+		var area := node as DarkArea
+		if area.holds(global_position):
+			return area
+	return null
+
+
+func lamp_is_on() -> bool:
+	return _lamp_on
+
+
+## With his lamp back, his screen shines inside a dark area: it lights the
+## dark round him and throws the beam.
+func _update_lamp() -> void:
+	var on := has_part("lamp") and is_inside_tree() and _dark_area() != null
+	if on != _lamp_on:
+		_lamp_on = on
+		_beam.visible = on
+		_lamp_light.visible = on
+		if on:
+			Sfx.play("click", 1.4, -4.0, 0.0)
+		else:
+			_clear_glow()
+	if not on:
+		return
+	var from := _screen.global_position + get_facing_direction() * 0.06
+	var skip: Array[RID] = [get_rid()]
+	_beam.shine(from, get_facing_direction(), skip)
+	RenderingServer.global_shader_parameter_set("lamp_glow", Vector4(from.x, from.y, from.z, LAMP_RADIUS))
+	var end := _beam.end_point()
+	RenderingServer.global_shader_parameter_set("beam_glow", Vector4(end.x, end.y, end.z, BEAM_END_RADIUS))
+
+
+func _clear_glow() -> void:
+	RenderingServer.global_shader_parameter_set("lamp_glow", Vector4.ZERO)
+	RenderingServer.global_shader_parameter_set("beam_glow", Vector4.ZERO)
+
+
+func _exit_tree() -> void:
+	if _lamp_on:
+		_clear_glow()
 
 
 func _on_parts_changed() -> void:
 	can_hover = has_part("jets")
+	if _hood:
+		_hood.visible = has_part("lamp")
+		_speaker.visible = has_part("speaker")
+		_magnet.visible = has_part("magnet")
+	if not has_part("magnet"):
+		_stop_pull()
 	if _cans_mesh:
 		_cans_mesh.visible = can_hover
 	var plug := has_part("plug")
@@ -286,12 +448,14 @@ func _teleport_to_partner() -> void:
 func _respawn() -> void:
 	unplug()
 	_winding = false
+	_stop_pull()
 	super()
 
 
 func _before_hit() -> void:
 	unplug()
 	_winding = false
+	_stop_pull()
 
 
 ## The Barker's face on the screen for a while, when he talks over the
@@ -303,13 +467,14 @@ func show_broadcast(seconds: float) -> void:
 
 ## Radar sweep: reveals hidden gears nearby, or shows a trail of sparks
 ## pointing toward a part of his still lying about, or else the closest
-## hidden gear.
+## hidden gear. With his speaker back it comes with a bark.
 func scan() -> void:
 	if _scan_cooldown > 0.0:
 		return
 	_scan_cooldown = 1.0
 	play_action("signature", 1.2)
 	Sfx.play("scan", 1.0)
+	var heard := bark() if has_part("speaker") else 0
 	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, SCREEN_GLOW, SCAN_RADIUS * 2.0)
 	# The sweep scrambles the Barker's wind-ups in range for a few seconds.
 	for minion: Node3D in get_tree().get_nodes_in_group("jammable"):
@@ -338,11 +503,40 @@ func scan() -> void:
 	if found:
 		emote_happy(1.5)
 		Sfx.play("bark", 1.0, 0.0, 0.08)
+	elif heard > 0:
+		emote_happy(1.0)
 	elif nearest != null and nearest_dist < 35.0:
 		_sparkle_trail(nearest.global_position)
 		get_tree().call_group("hud", "show_hint", "Something's out that way. Follow the sparks.", 2.5)
 	else:
 		get_tree().call_group("hud", "show_hint", "Nothing hidden around here.", 2.5)
+
+
+## A bark through his speaker. Anything in the "barkable" group within
+## BARK_RANGE that he has a clear line to gets barked(self): it has
+## bark_target(), the point the line runs to. Returns how many heard it.
+func bark() -> int:
+	var head := _screen.global_position
+	Sfx.play("bigbark", 1.0, 0.0, 0.04)
+	Fx.ring_pop(self, head, Palette.SIGNAL, 3.0)
+	Fx.ring_pop(self, global_position + Vector3.UP * 0.1, Palette.SIGNAL, BARK_RANGE * 2.0)
+	if _speaker.visible:
+		Fx.sparkle(self, _speaker.global_position, Palette.SIGNAL, 8)
+	_screen.glitch(0.15)
+	var heard := 0
+	var space := get_world_3d().direct_space_state
+	for node in get_tree().get_nodes_in_group("barkable"):
+		var target := node as Node3D
+		var at: Vector3 = target.call("bark_target")
+		if head.distance_to(at) > BARK_RANGE:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(head, at, 1, [get_rid()])
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty() and hit["collider"] != target:
+			continue
+		target.call("barked", self)
+		heard += 1
+	return heard
 
 
 func _sparkle_trail(target: Vector3) -> void:
@@ -425,6 +619,44 @@ func _build_visual(root: Node3D) -> void:
 	_screen.setup(SCREEN_SIZE, SCREEN_GLOW)
 	_rig.joint("screen").add_child(_screen)
 	_build_trail()
+	_build_new_parts(m)
+
+
+## The parts the later levels give back, built here rather than in the model:
+## a brass hood over the screen for the lamp, a horn speaker on his left
+## side and a horseshoe magnet under his chin.
+func _build_new_parts(m: Dictionary) -> void:
+	_hood = _pivot(_rig.joint("screen"), Vector3(0, SCREEN_SIZE.y * 0.5 + 0.045, 0.03))
+	_part(_hood, Toon.rounded_box(Vector3(SCREEN_SIZE.x + 0.08, 0.022, 0.1), 0.01, 2), m["brass"], Vector3.ZERO,
+			Vector3.ONE, Vector3(0.35, 0, 0))
+	_part(_hood, Toon.sphere(0.022), m["glow"], Vector3(0, 0.02, -0.03))
+	_lamp_light = OmniLight3D.new()
+	_lamp_light.light_color = Color(0.75, 1.0, 1.0)
+	_lamp_light.light_energy = 1.2
+	_lamp_light.omni_range = 4.5
+	_lamp_light.shadow_enabled = false
+	_lamp_light.visible = false
+	_rig.joint("screen").add_child(_lamp_light)
+	_lamp_light.position = Vector3(0, 0, 0.25)
+	_beam = LampBeam.new()
+	_beam.visible = false
+	add_child(_beam)
+
+	var body := _rig.joint("body")
+	_speaker = _pivot(body, Vector3(0.19, 0.47, 0.1))
+	_part(_speaker, Toon.rounded_box(Vector3(0.07, 0.08, 0.08), 0.015, 2), m["iron"], Vector3.ZERO)
+	_part(_speaker, Toon.cylinder(0.075, 0.018, 0.16), m["brass"], Vector3(0.02, 0.02, 0.1), Vector3.ONE,
+			Vector3(PI / 2 - 0.25, 0, -0.2))
+	_part(_speaker, Toon.cylinder(0.06, 0.06, 0.01), m["rubber"], Vector3(0.04, 0.06, 0.18), Vector3.ONE,
+			Vector3(PI / 2 - 0.25, 0, -0.2))
+
+	_magnet = _pivot(body, Vector3(0, 0.37, 0.25))
+	var red := Toon.metal(Palette.RED, 0.5)
+	var tip: Material = m["chrome"]
+	_part(_magnet, Toon.rounded_box(Vector3(0.17, 0.05, 0.05), 0.02, 2), red, Vector3(0, 0, 0.0))
+	for x: float in [-0.06, 0.06]:
+		_part(_magnet, Toon.rounded_box(Vector3(0.05, 0.05, 0.11), 0.015, 2), red, Vector3(x, 0, 0.06))
+		_part(_magnet, Toon.rounded_box(Vector3(0.052, 0.052, 0.035), 0.01, 2), tip, Vector3(x, 0, 0.125))
 
 
 func _build_trail() -> void:
@@ -568,6 +800,15 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 		else:
 			face = "blink"
 			roll = sin(a * 30.0) * 0.12
+	elif carried_by != null:
+		# Held up overhead: legs dangling and paddling, tail going.
+		for i in 4:
+			legs[i] = Vector3(0.35 + sin(anim_time * 9.0 + i * 1.3) * 0.25, 0, 0)
+		ear = 1.2
+		wag_speed = 26.0
+		wag_size = 0.7
+		tail_lift = 0.6
+		face = "happy"
 	elif not grounded:
 		if is_hovering:
 			for i in 4:
@@ -664,6 +905,19 @@ func _animate(delta: float, horizontal_speed: float) -> void:
 		tail_lift = 1.0
 		wag_size = 0.1
 		face = "wide" if wound >= 1.0 else "angry"
+
+	if is_pulling() and grounded:
+		# Braced against the pull, front paws dug in, dish going.
+		pitch = 0.16
+		legs[0] = Vector3(0.45, 0, 0.1)
+		legs[1] = Vector3(0.45, 0, -0.1)
+		legs[2] = Vector3(-0.3, 0, 0.1)
+		legs[3] = Vector3(-0.3, 0, -0.1)
+		dish_speed = 20.0
+		ear = 1.0
+		tail_lift = 1.0
+		wag_size = 0.15
+		face = "angry"
 
 	if not can_spring():
 		# The pipe standing in for the spring doesn't give.

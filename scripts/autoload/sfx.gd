@@ -55,6 +55,12 @@ func _ready() -> void:
 	_streams["clank"] = _clank()
 	_streams["swing"] = _swing()
 	_streams["punch"] = _punch()
+	_streams["lift"] = _lift()
+	_streams["hum"] = _hum()
+	_streams["bigbark"] = _big_bark()
+	_streams["fold"] = _fold()
+	_streams["glass"] = _glass()
+	_streams["boo"] = _boo()
 
 
 func play(sound_name: String, pitch: float = 1.0, volume_offset_db: float = 0.0, variation: float = 0.05) -> void:
@@ -457,6 +463,124 @@ func _punch() -> AudioStreamWAV:
 		for q: Array in [[392.0, 1.0, 9.0], [943.0, 0.5, 13.0], [1489.0, 0.35, 17.0]]:
 			ring += sin(TAU * float(q[0]) * t) * float(q[1]) * exp(-t * float(q[2]))
 		s[i] = (thump * 0.85 + snap * 0.55 + ring * 0.12) * minf(t / 0.0015, 1.0)
+	return _to_wav(s)
+
+
+func _lift() -> AudioStreamWAV:
+	# The clamp closing on Bud's lunchbox: a ratchet of clicks and a clunk.
+	var duration := 0.32
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		for k in 4:
+			var tk := t - k * 0.045
+			if tk >= 0.0:
+				v += sin(TAU * (2100.0 - k * 180.0) * tk) * exp(-tk * 160.0) * 0.5
+		var tc := t - 0.2
+		if tc >= 0.0:
+			v += sin(TAU * 140.0 * tc) * exp(-tc * 28.0) + sin(TAU * 610.0 * tc) * exp(-tc * 30.0) * 0.4
+		s[i] = v * 0.4
+	return _to_wav(s)
+
+
+func _hum() -> AudioStreamWAV:
+	# The magnet: a short burst of buzzing mains hum, looped by playing it
+	# again while it pulls.
+	var duration := 0.16
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var ph := TAU * 110.0 * t
+		var v := signf(sin(ph)) * 0.25 + sin(ph * 2.0) * 0.5 + sin(ph * 3.0) * 0.25
+		s[i] = v * sin(PI * t / duration) * 0.3
+	return _to_wav(s)
+
+
+func _big_bark() -> AudioStreamWAV:
+	# Bud's bark through his horn speaker: two loud, square-edged "woofs"
+	# that drop in pitch, with the horn's buzz on top.
+	var s := PackedFloat32Array()
+	var phase := 0.0
+	for part: Array in [[520.0, 300.0, 0.13], [0.0, 0.0, 0.05], [560.0, 260.0, 0.2]]:
+		var f0: float = part[0]
+		var f1: float = part[1]
+		var duration: float = part[2]
+		for i in int(duration * RATE):
+			var t := float(i) / RATE
+			if f0 <= 0.0:
+				s.append(0.0)
+				continue
+			phase += TAU * lerpf(f0, f1, sqrt(t / duration)) / RATE
+			var v := signf(sin(phase)) * 0.5 + sin(phase) * 0.4 + signf(sin(phase * 3.0)) * 0.15
+			s.append(v * _env(t, duration, 0.006) * 0.45)
+	return _to_wav(s)
+
+
+func _fold() -> AudioStreamWAV:
+	# A plywood panel swinging on its hinge: a creak, then a flat clap as it
+	# lands.
+	var duration := 0.55
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var creak := 0.0
+	var clap := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		if t < 0.38:
+			creak += TAU * (240.0 + 140.0 * sin(TAU * 7.0 * t)) / RATE
+			v += signf(sin(creak)) * sin(PI * t / 0.38) * 0.18
+		var tc := t - 0.38
+		if tc >= 0.0:
+			clap = lerpf(clap, randf_range(-1.0, 1.0), 0.6)
+			v += (clap * 0.7 + sin(TAU * 95.0 * tc)) * exp(-tc * 30.0)
+		s[i] = v * 0.5
+	return _to_wav(s)
+
+
+func _glass() -> AudioStreamWAV:
+	# A pane going: a sharp crack, then a shower of high tinkles.
+	var duration := 0.9
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var tinkles: Array[Vector3] = []  # start time, frequency, level
+	for k in 26:
+		tinkles.append(Vector3(randf() * 0.7 * randf(), randf_range(2400.0, 6200.0), randf_range(0.2, 0.6)))
+	for i in n:
+		var t := float(i) / RATE
+		var v := randf_range(-1.0, 1.0) * exp(-t * 45.0) * 0.9
+		for tk in tinkles:
+			var u := t - tk.x
+			if u >= 0.0:
+				v += sin(TAU * tk.y * u) * tk.z * exp(-u * 30.0)
+		s[i] = v * 0.3
+	return _to_wav(s)
+
+
+func _boo() -> AudioStreamWAV:
+	# A pop-up ghost: a spring twang and a wobbly "woo" that slides down.
+	var duration := 0.7
+	var n := int(duration * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var twang := 0.0
+	var woo := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		twang += TAU * (180.0 + 260.0 * exp(-t * 10.0)) / RATE
+		var v := sin(twang) * exp(-t * 7.0) * 0.4
+		var tw := t - 0.08
+		if tw >= 0.0:
+			woo += TAU * (lerpf(520.0, 300.0, tw / (duration - 0.08)) + 18.0 * sin(TAU * 6.0 * tw)) / RATE
+			v += (sin(woo) + 0.3 * sin(woo * 2.0)) * sin(PI * tw / (duration - 0.08)) * 0.35
+		s[i] = v * 0.5
 	return _to_wav(s)
 
 

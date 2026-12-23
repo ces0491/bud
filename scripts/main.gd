@@ -6,6 +6,12 @@ extends Node3D
 const TITLE_SCENE := "res://scenes/title.tscn"
 ## The most gears one hit knocks loose.
 const GEARS_PER_HIT := 3
+## The cards after the last level: [title, story]. The Barker's offer and
+## Raff's answer come before them, in The Big Top itself.
+const ENDING: Array[Array] = [
+	["Out", "They came out under the last of the canvas as the king pole went. Behind them the Stormfair folded itself flat, the way it does whenever it moves on, and the storm carried it off over the islands.\n\nThe Barker went with it. So did the reward."],
+	["Lantern Rock", "Raff walked Bud back down to Lantern Rock. It took most of a week. Bud hovered over the worst of it and barked at everything else.\n\nRaff still works alone. Bud doesn't count."],
+]
 
 @onready var raff: PlayableCharacter = $Raff
 @onready var bud: PlayableCharacter = $Bud
@@ -27,6 +33,7 @@ var _ability_shown := ""
 var _taken: Array[Gear] = []
 var _cheered_all := false
 var _told_about_lanterns := false
+var _told_about_throw := false
 
 
 func _ready() -> void:
@@ -59,6 +66,7 @@ func _ready() -> void:
 
 	raff.partner = bud
 	bud.partner = raff
+	(raff as Raff).threw_partner.connect(_on_threw_partner)
 	camera_rig.target = raff
 	var facing := raff.get_facing_direction()
 	camera_rig.yaw = atan2(-facing.x, -facing.z)
@@ -157,6 +165,9 @@ func _play_next() -> void:
 
 
 func _set_active(character: PlayableCharacter, announce: bool) -> void:
+	# Swapping while Raff holds Bud up sets Bud down first.
+	if character != active:
+		(raff as Raff).drop_partner()
 	active = character
 	raff.set_player_controlled(character == raff)
 	bud.set_player_controlled(character == bud)
@@ -174,6 +185,14 @@ func _set_active(character: PlayableCharacter, announce: bool) -> void:
 		Sfx.play("swap")
 		if character == bud:
 			Sfx.play("bark", 1.0, 0.0, 0.08)
+
+
+## A throw hands the controls to Bud for the flight.
+func _on_threw_partner() -> void:
+	_set_active(bud, false)
+	if not _told_about_throw:
+		_told_about_throw = true
+		hud.show_hint("You're Bud until he lands. Hold %s to hover." % GameInput.jump_key(), 4.0)
 
 
 func _on_gear_collected(_by: Node3D, gear: Gear) -> void:
@@ -297,6 +316,18 @@ func _on_goal_reached(by: PlayableCharacter) -> void:
 			Sfx.play("bark", 1.0, 0.0, 0.08)
 		await get_tree().create_timer(0.7).timeout
 
+	if Levels.index_of(level_id) == Levels.LIST.size() - 1:
+		await _play_ending()
+
 	var next := Levels.next_id(level_id)
 	var next_name := String(Levels.get_level(next)["name"]) if not next.is_empty() else ""
 	hud.show_level_complete(gears, total_gears, stars, next_name)
+
+
+## The story's last cards, one after another.
+func _play_ending() -> void:
+	for i in ENDING.size():
+		var card: Array = ENDING[i]
+		var last := i == ENDING.size() - 1
+		hud.show_card(String(card[0]), String(card[1]), "", func() -> void: pass, "The end" if last else "Go on")
+		await hud.card_closed

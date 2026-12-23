@@ -9,7 +9,7 @@ extends Area3D
 
 signal collected(part_id: String, by: PlayableCharacter)
 
-@export_enum("jets", "plug", "slam", "spring") var part_id := "jets":
+@export_enum("jets", "plug", "slam", "spring", "lamp", "speaker", "magnet", "clamp") var part_id := "jets":
 	set(value):
 		part_id = value
 		if is_inside_tree():
@@ -20,6 +20,10 @@ signal collected(part_id: String, by: PlayableCharacter)
 ## Rides this part was running. Taking it calls deactivate() on each of them,
 ## and they stay stopped on later visits.
 @export var stops: Array[NodePath] = []
+## Off for a ride the level can't be finished without, such as the Big
+## Wheel: then a restart or a later visit, with the part already found, finds
+## it running again.
+@export var rides_stay_stopped := true
 
 const BEAM_HEIGHT := 7.0
 
@@ -69,8 +73,11 @@ func activate() -> void:
 
 
 ## Stops the rides in `stops`: slowly when the part is taken, at once when
-## the level loads with the part already found.
+## the level loads with the part already found (unless rides_stay_stopped is
+## off).
 func stop_rides(instant: bool) -> void:
+	if instant and not rides_stay_stopped:
+		return
 	for path in stops:
 		var ride := get_node_or_null(path)
 		if ride and ride.has_method("deactivate"):
@@ -93,6 +100,14 @@ func _build() -> void:
 			_build_slam()
 		"spring":
 			_build_spring()
+		"lamp":
+			_build_lamp()
+		"speaker":
+			_build_speaker()
+		"magnet":
+			_build_magnet()
+		"clamp":
+			_build_clamp()
 	_beam = MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.42
@@ -206,6 +221,62 @@ func _build_spring() -> void:
 		_root.add_child(coil)
 	_mesh(Toon.rounded_cylinder(0.19, 0.05, 0.015, 24, 2), iron, Vector3(0, -0.27, 0))
 	_mesh(Toon.rounded_cylinder(0.19, 0.05, 0.015, 24, 2), iron, Vector3(0, 0.27, 0))
+
+
+## His screen lamp: a brass-hooded bulb on a bracket, glowing.
+func _build_lamp() -> void:
+	var brass := Toon.make(Palette.BRASS, 0.3, 0.4, 0.9)
+	var iron := Toon.make(Palette.IRON, 0.1)
+	_mesh(Toon.cylinder(0.08, 0.22, 0.18), brass, Vector3(0, 0.12, 0))
+	var bulb := MeshInstance3D.new()
+	bulb.mesh = Toon.sphere(0.13)
+	bulb.material_override = Toon.glow(Color(0.8, 1.0, 1.0))
+	bulb.position = Vector3(0, -0.02, 0)
+	_root.add_child(bulb)
+	_mesh(Toon.cylinder(0.15, 0.15, 0.04), brass, Vector3(0, -0.12, 0))
+	_mesh(Toon.rounded_box(Vector3(0.05, 0.3, 0.05), 0.015, 2), iron, Vector3(0, -0.28, 0))
+	_mesh(Toon.rounded_cylinder(0.14, 0.04, 0.012, 20, 2), iron, Vector3(0, -0.44, 0))
+
+
+## His speaker: a brass horn on a little iron box, three times life size.
+func _build_speaker() -> void:
+	var brass := Toon.make(Palette.BRASS, 0.3, 0.4, 0.9)
+	var iron := Toon.make(Palette.IRON, 0.1)
+	var rubber := Toon.make(Color(0.11, 0.11, 0.13), 0.1, 0.45)
+	_mesh(Toon.rounded_box(Vector3(0.22, 0.22, 0.22), 0.04, 2), iron, Vector3(0, -0.1, -0.1))
+	_mesh(Toon.cylinder(0.24, 0.06, 0.4), brass, Vector3(0, 0.02, 0.18), Vector3(PI / 2, 0, 0))
+	_mesh(Toon.cylinder(0.2, 0.2, 0.02), rubber, Vector3(0, 0.02, 0.39), Vector3(PI / 2, 0, 0))
+
+
+## His magnet: a red horseshoe with chrome tips, about three times life size.
+func _build_magnet() -> void:
+	var red := Toon.make(Palette.RED, 0.15)
+	var chrome := Toon.make(Color(0.78, 0.8, 0.86), 0.15, 0.4, 0.9)
+	var shoe := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.12
+	torus.outer_radius = 0.24
+	shoe.mesh = torus
+	shoe.material_override = red
+	shoe.rotation.x = PI / 2
+	shoe.scale = Vector3(1.0, 0.7, 1.0)
+	_root.add_child(shoe)
+	# Cover the bottom of the ring so it reads as a horseshoe.
+	for side: float in [-1.0, 1.0]:
+		_mesh(Toon.rounded_box(Vector3(0.12, 0.22, 0.09), 0.03, 2), red, Vector3(side * 0.18, -0.12, 0))
+		_mesh(Toon.rounded_box(Vector3(0.125, 0.07, 0.095), 0.02, 2), chrome, Vector3(side * 0.18, -0.25, 0))
+	_mesh(Toon.box(Vector3(0.24, 0.24, 0.1)), Toon.make(Palette.INDIGO), Vector3(0, -0.12, 0))
+
+
+## A gondola clamp for Raff's gauntlet: two brass jaws on a pin.
+func _build_clamp() -> void:
+	_root.scale = Vector3.ONE * 1.5
+	var brass := Toon.make(Palette.BRASS, 0.3, 0.4, 0.9)
+	var iron := Toon.make(Palette.IRON, 0.1)
+	for side: float in [-1.0, 1.0]:
+		_mesh(Toon.rounded_box(Vector3(0.06, 0.3, 0.08), 0.02, 2), brass, Vector3(side * 0.12, 0.0, 0), Vector3(0, 0, side * 0.2))
+		_mesh(Toon.rounded_box(Vector3(0.1, 0.05, 0.09), 0.015, 2), brass, Vector3(side * 0.07, -0.16, 0))
+	_mesh(Toon.cylinder(0.04, 0.04, 0.32), iron, Vector3(0, 0.13, 0), Vector3(0, 0, PI / 2))
 
 
 func _mesh(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO) -> void:

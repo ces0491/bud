@@ -17,11 +17,19 @@ var open_level_select := false
 ## Set by "--all-parts" after "--" on the command line, for testing later
 ## levels: every part counts as found, and none of it is saved.
 var all_parts := false
+## Set by "--level=<id>" after "--", for testing: the game scene plays that
+## level, and nothing is saved for the whole run.
+var dev_level := ""
 
 
 func _ready() -> void:
 	all_parts = OS.get_cmdline_user_args().has("--all-parts")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--level="):
+			dev_level = arg.trim_prefix("--level=")
 	load_profile()
+	if not dev_level.is_empty():
+		current_level = dev_level
 
 
 func has_saved_profile() -> bool:
@@ -84,6 +92,8 @@ func owned_parts() -> Array[String]:
 # --- Save / load -------------------------------------------------------------------
 
 func save_profile() -> void:
+	if not dev_level.is_empty():
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("player", "current_level", current_level)
 	cfg.set_value("player", "parts", parts)

@@ -24,6 +24,11 @@ func ability_key(touch_label: String) -> String:
 	return touch_label if DisplayServer.is_touchscreen_available() else "X / Shift / gamepad X"
 
 
+## The same for the jump button.
+func jump_key() -> String:
+	return "JUMP" if DisplayServer.is_touchscreen_available() else "Space / gamepad A"
+
+
 func _add(action: StringName, events: Array, deadzone: float = 0.2) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action, deadzone)

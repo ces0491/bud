@@ -1,0 +1,782 @@
+[gd_scene format=3]
+
+[ext_resource type="Environment" path="res://scenes/sunny_day.tres" id="1_sunny_day"]
+[ext_resource type="Shader" path="res://shaders/cloud_sea.gdshader" id="2_cloud_sea"]
+[ext_resource type="Script" path="res://scripts/level/platform.gd" id="3_plat"]
+[ext_resource type="Script" path="res://scripts/level/respawn_zone.gd" id="4_respawn"]
+[ext_resource type="Script" path="res://scripts/level/dark_area.gd" id="5_dark"]
+[ext_resource type="Script" path="res://scripts/level/bud_part.gd" id="6_part"]
+[ext_resource type="Script" path="res://scripts/level/gate.gd" id="7_gate"]
+[ext_resource type="Script" path="res://scripts/level/lamp_sensor.gd" id="8_sensor"]
+[ext_resource type="Script" path="res://scripts/level/lamp_mirror.gd" id="9_mirror"]
+[ext_resource type="Script" path="res://scripts/level/fold_panel.gd" id="10_fold"]
+[ext_resource type="Script" path="res://scripts/level/goal_flag.gd" id="11_goal"]
+[ext_resource type="Script" path="res://scripts/level/gear.gd" id="12_gear"]
+[ext_resource type="Script" path="res://scripts/level/scrap_crate.gd" id="13_crate"]
+[ext_resource type="Script" path="res://scripts/level/windup.gd" id="14_windup"]
+[ext_resource type="Script" path="res://scripts/level/spark_coil.gd" id="15_coil"]
+[ext_resource type="Script" path="res://scripts/level/checkpoint.gd" id="16_checkpoint"]
+[ext_resource type="Script" path="res://scripts/level/hint_zone.gd" id="17_hint"]
+[ext_resource type="Script" path="res://scripts/level/decor/sign_board.gd" id="18_sign"]
+[ext_resource type="Script" path="res://scripts/level/decor/lamp_post.gd" id="19_lamp"]
+[ext_resource type="Script" path="res://scripts/level/decor/string_lights.gd" id="20_lights"]
+[ext_resource type="Script" path="res://scripts/level/decor/tent.gd" id="21_tent"]
+[ext_resource type="Script" path="res://scripts/level/decor/floating_motes.gd" id="22_motes"]
+[ext_resource type="Script" path="res://scripts/level/decor/big_top.gd" id="23_bigtop"]
+[ext_resource type="Script" path="res://scripts/level/decor/cloud.gd" id="24_cloud"]
+[ext_resource type="Script" path="res://scripts/level/decor/hot_air_balloon.gd" id="25_balloon"]
+[ext_resource type="Script" path="res://scripts/level/decor/storm_junk.gd" id="26_junk"]
+
+[sub_resource type="ShaderMaterial" id="Mat_sea"]
+render_priority = 0
+shader = ExtResource("2_cloud_sea")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_sea"]
+size = Vector2(2000, 2000)
+
+[node name="Mirrors" type="Node3D"]
+
+[node name="RaffSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 5.5)
+
+[node name="BudSpawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.1, 6)
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("1_sunny_day")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.66896474, -0.5533361, 0.4962917, 0, 0.6676922, 0.7444375, -0.7432942, -0.49800244, 0.44666252, 0, 12, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 1.3
+shadow_enabled = true
+directional_shadow_max_distance = 60.0
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.6757246, 0.35666686, -0.645124, 0, 0.87515485, 0.48384297, 0.7371542, 0.32694462, -0.59136367, 0, 10, 0)
+light_color = Color(0.62, 0.74, 1, 1)
+light_energy = 0.35
+light_specular = 0.0
+
+[node name="FrontLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 3)
+light_color = Color(1, 0.8, 0.5, 1)
+light_energy = 1.3
+omni_range = 14
+
+[node name="CloudSea" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -9, -30)
+cast_shadow = 0
+mesh = SubResource("PlaneMesh_sea")
+surface_material_override/0 = SubResource("Mat_sea")
+
+[node name="Geometry" type="Node3D" parent="."]
+
+[node name="FrontFloor" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 3)
+script = ExtResource("3_plat")
+finish = 1
+size = Vector3(14, 1, 12)
+top_color = Color(0.55, 0.37, 0.23, 1)
+side_color = Color(0.3, 0.2, 0.14, 1)
+
+[node name="FacadeL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 3, -3.3)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(7.8, 6, 0.6)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="FacadeR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 3, -3.3)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(7.8, 6, 0.6)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="Lintel" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.7, -3.3)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(3.4, 2.6, 0.6)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="FoyerFloor" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -8.55)
+script = ExtResource("3_plat")
+finish = 2
+size = Vector3(19, 1, 9.9)
+top_color = Color(0.5, 0.33, 0.22, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="FoyerWallL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.25, 2.3, -8.3)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 9.4)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="FoyerWallR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.25, 2.3, -8.3)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 9.4)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="FoyerBackL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.6, 2.3, -13.25)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(7.8, 4.6, 0.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="FoyerBackR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 2.3, -13.25)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(7.8, 4.6, 0.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Lantern" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -8)
+script = ExtResource("3_plat")
+finish = Color(0.26, 0.27, 0.32, 1)
+size = Vector3(1.6, 1, 1.6)
+top_color = Color(0.86, 0.63, 0.27, 1)
+side_color = Color(0.26, 0.27, 0.32, 1)
+
+[node name="GalleryFloor" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -22.75)
+script = ExtResource("3_plat")
+finish = 2
+size = Vector3(19, 1, 18.5)
+top_color = Color(0.5, 0.33, 0.22, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="GalleryWallL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.25, 2.3, -22.5)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 18)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="GalleryWallR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.25, 2.3, -22.5)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 18)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="GalleryBackL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 2.3, -31.75)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(3.8, 4.6, 0.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="GalleryBackR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 2.3, -31.75)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(11.8, 4.6, 0.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Cabinet1" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.55, 2.3, -28.5)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.1, 4.6, 6)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.36, 0.27, 0.5, 1)
+
+[node name="Cabinet2" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 2.3, -29.4)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.8, 4.6, 4.2)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.36, 0.27, 0.5, 1)
+
+[node name="Cabinet3" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 2.3, -29.0625)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.8, 4.6, 4.875)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.36, 0.27, 0.5, 1)
+
+[node name="Cabinet4" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 2.3, -25.8375)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.8, 4.6, 0.675)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.36, 0.27, 0.5, 1)
+
+[node name="Cabinet5" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.6, 2.3, -29.45)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.8, 4.6, 4.1)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.36, 0.27, 0.5, 1)
+
+[node name="Cabinet6" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.6, 2.3, -25.65)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.8, 4.6, 0.3)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.36, 0.27, 0.5, 1)
+
+[node name="Cabinet7" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.75, 2.3, -28.5)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 6)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.36, 0.27, 0.5, 1)
+
+[node name="FoldFloor" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -34.15)
+script = ExtResource("3_plat")
+finish = 2
+size = Vector3(19, 1, 4.3)
+top_color = Color(0.5, 0.33, 0.22, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="FoldWallL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.25, 2.3, -34.15)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 4.3)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="FoldWallR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.25, 2.3, -34.15)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 4.3)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="StageFloor" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -53.25)
+script = ExtResource("3_plat")
+finish = 2
+size = Vector3(19, 1, 13.5)
+top_color = Color(0.5, 0.33, 0.22, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="ProsceniumL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.55, 2.3, -46.25)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(3.9, 4.6, 0.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="ProsceniumR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 2.3, -46.25)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(11.9, 4.6, 0.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+
+[node name="StageWallL" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.25, 2.3, -53.25)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 13.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="StageWallR" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.25, 2.3, -53.25)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.5, 4.6, 13.5)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony1" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, 1.3, -64)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(5.5, 2.6, 8)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony2" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 1.3, -66.7)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.8, 2.6, 2.6)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony3" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6625, 1.3, -62.7)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.675, 2.6, 1.8)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony4" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5375, 1.3, -62.7)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(0.675, 2.6, 1.8)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony5" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.3, -64.5625)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(5.4, 2.6, 6.875)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony6" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 1.3, -60.3375)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(5.4, 2.6, 0.675)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony7" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.1, 1.3, -64.9)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(1.8, 2.6, 6.2)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="Balcony8" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.25, 1.3, -64)
+script = ExtResource("3_plat")
+finish = 4
+size = Vector3(4.5, 2.6, 8)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="BalconyTop" type="StaticBody3D" parent="Geometry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, -64)
+script = ExtResource("3_plat")
+finish = 2
+size = Vector3(19, 1.7, 8)
+top_color = Color(0.5, 0.33, 0.22, 1)
+side_color = Color(0.28, 0.22, 0.46, 1)
+
+[node name="ResetZone" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -7.5, -30)
+script = ExtResource("4_respawn")
+size = Vector3(120, 2, 150)
+
+[node name="HallDark" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, -36)
+script = ExtResource("5_dark")
+size = Vector3(19.6, 10, 64.6)
+darkness = 0
+darkness_after = 0.85
+
+[node name="Pieces" type="Node3D" parent="."]
+
+[node name="Lamp" type="Area3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, -8)
+script = ExtResource("6_part")
+part_id = "lamp"
+stops = Array[NodePath]([NodePath("../../HallDark")])
+
+[node name="Gate1" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -13.25)
+script = ExtResource("7_gate")
+width = 3.4
+height = 4.6
+
+[node name="Eye1" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.2, 0, -12.65)
+script = ExtResource("8_sensor")
+targets = Array[NodePath]([NodePath("../Gate1")])
+
+[node name="AlcoveMirror" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(0.7071, 0, -0.7071, 0, 1, 0, 0.7071, 0, 0.7071, 4, 0, -26.4)
+script = ExtResource("9_mirror")
+turn_step = -45
+
+[node name="Gate2" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -31.75)
+script = ExtResource("7_gate")
+width = 3.4
+height = 4.6
+
+[node name="Eye2" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 7.7, 0, -26.4)
+script = ExtResource("8_sensor")
+targets = Array[NodePath]([NodePath("../Gate2")])
+
+[node name="Bridge" type="AnimatableBody3D" parent="Pieces"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -4, -0.15, -41.15)
+script = ExtResource("10_fold")
+finish = 4
+size = Vector3(3.2, 0.3, 10.1)
+top_color = Color(0.93, 0.86, 0.7, 1)
+side_color = Color(0.72, 0.18, 0.17, 1)
+start_folded = true
+mirror = true
+mirror_underside = true
+fold_time = 1.1
+
+[node name="Eye3" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1, 0, -35.9)
+script = ExtResource("8_sensor")
+targets = Array[NodePath]([NodePath("../Bridge")])
+
+[node name="RightMirror" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, 4.1, 0, -60.9)
+script = ExtResource("9_mirror")
+
+[node name="LeftMirror" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(0.7071, 0, 0.7071, 0, 1, 0, -0.7071, 0, 0.7071, -3.1, 0, -60.9)
+script = ExtResource("9_mirror")
+turn_step = -45
+
+[node name="Ramp" type="AnimatableBody3D" parent="Pieces"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -7, 4.15, -56)
+script = ExtResource("10_fold")
+finish = 1
+size = Vector3(3, 0.3, 8)
+top_color = Color(0.55, 0.37, 0.23, 1)
+side_color = Color(0.16, 0.56, 0.6, 1)
+rest_angle = -32.5
+start_folded = true
+fold_time = 1.2
+
+[node name="Eye4" type="StaticBody3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.1, 0, -64.8)
+script = ExtResource("8_sensor")
+targets = Array[NodePath]([NodePath("../Ramp")])
+
+[node name="Goal" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.3, -64.5)
+script = ExtResource("11_goal")
+
+[node name="Gears" type="Node3D" parent="."]
+
+[node name="Gear1" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 2)
+script = ExtResource("12_gear")
+
+[node name="Gear2Crate" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0.5, -0.5)
+script = ExtResource("12_gear")
+
+[node name="Gear3Hidden" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0.9, 6.5)
+script = ExtResource("12_gear")
+hidden = true
+
+[node name="Gear4Foyer" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 1, -6)
+script = ExtResource("12_gear")
+
+[node name="Gear5Hidden" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.9, -5.5)
+script = ExtResource("12_gear")
+hidden = true
+
+[node name="Gear6Mirrors" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 1, -29.5)
+script = ExtResource("12_gear")
+
+[node name="Gear7Gallery" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.6, 1, -17)
+script = ExtResource("12_gear")
+
+[node name="Gear8Bridge" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 1.2, -41.5)
+script = ExtResource("12_gear")
+
+[node name="Gear9Stage" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 1, -57)
+script = ExtResource("12_gear")
+
+[node name="Gear10Balcony" type="Area3D" parent="Gears"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 5.3, -66)
+script = ExtResource("12_gear")
+
+[node name="Crates" type="Node3D" parent="."]
+
+[node name="Crate1" type="StaticBody3D" parent="Crates"]
+transform = Transform3D(0.9781, 0, 0.2079, 0, 1, 0, -0.2079, 0, 0.9781, 4.5, 0, -0.5)
+script = ExtResource("13_crate")
+size = 1.1
+style = 1
+
+[node name="Hazards" type="Node3D" parent="."]
+
+[node name="WindupFront" type="Node3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 0.5)
+script = ExtResource("14_windup")
+patrol = Vector3(7, 0, 0)
+
+[node name="WindupGallery" type="Node3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -19)
+script = ExtResource("14_windup")
+patrol = Vector3(7.5, 0, 0)
+
+[node name="CoilStage" type="StaticBody3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, 0, -53)
+script = ExtResource("15_coil")
+phase = 1.5
+
+[node name="WindupStage" type="Node3D" parent="Hazards"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -56)
+script = ExtResource("14_windup")
+patrol = Vector3(5, 0, 0)
+speed = 1.6
+
+[node name="Lanterns" type="Node3D" parent="."]
+
+[node name="LanternFoyer" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0, -11)
+script = ExtResource("16_checkpoint")
+
+[node name="LanternGallery" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.8, 0, -15.2)
+script = ExtResource("16_checkpoint")
+
+[node name="LanternFold" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0, -34)
+script = ExtResource("16_checkpoint")
+
+[node name="LanternStage" type="StaticBody3D" parent="Lanterns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0, -48.5)
+script = ExtResource("16_checkpoint")
+
+[node name="Hints" type="Node3D" parent="."]
+
+[node name="BarkerIntro" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 3.2)
+script = ExtResource("17_hint")
+size = Vector3(14, 3, 2)
+once = true
+duration = 7
+from_barker = true
+text = "The Hall of Mirrors is closed for packing. Anyone still inside gets folded with it."
+
+[node name="EyeHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -10.5)
+script = ExtResource("17_hint")
+size = Vector3(14, 3, 3)
+once = true
+needs_part = "lamp"
+text = "The brass eye by the gate wants light. As Bud, face it."
+
+[node name="WindupHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -15.5)
+script = ExtResource("17_hint")
+size = Vector3(17, 3, 2)
+once = true
+needs_part = "lamp"
+text = "Wind-ups don't need the lights on. Their eyes show where they are."
+
+[node name="AlcoveHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1.5, -22)
+script = ExtResource("17_hint")
+size = Vector3(9, 3, 2.5)
+once = true
+needs_part = "lamp"
+text = "The alcove has a slit in its side wall. Raff's punch turns the mirror in front of it."
+
+[node name="BridgeHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -34.5)
+script = ExtResource("17_hint")
+size = Vector3(17, 3, 2)
+once = true
+text = "The bridge has folded itself up, mirror side out. There's an eye on this edge of the gap."
+
+[node name="BarkerStage" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -48.5)
+script = ExtResource("17_hint")
+size = Vector3(17, 3, 2)
+once = true
+duration = 6
+from_barker = true
+text = "Every stall on the Stormfair folds flat in under a minute. Mind your fingers."
+
+[node name="RampHint" type="Area3D" parent="Hints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -56.5)
+script = ExtResource("17_hint")
+size = Vector3(17, 3, 2)
+once = true
+text = "Two alcoves with a slit between them, and an eye somewhere behind. It works the ramp."
+
+[node name="Decor" type="Node3D" parent="."]
+
+[node name="Sign" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.75, -2.7)
+script = ExtResource("18_sign")
+text = "HALL OF MIRRORS"
+width = 4.4
+board_height = 0.8
+post_height = 0.1
+board_color = Color(0.19, 0.16, 0.36, 1)
+
+[node name="LanternSign" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.9063, 0, 0.4226, 0, 1, 0, -0.4226, 0, 0.9063, -2.4, 0, -7.4)
+script = ExtResource("18_sign")
+text = "MAGIC LANTERN"
+width = 2.2
+board_height = 0.55
+post_height = 1.1
+
+[node name="WaySign" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.5, 0, 0.866, 0, 1, 0, -0.866, 0, 0.5, -6.2, 0, -33.6)
+script = ExtResource("18_sign")
+text = "THIS WAY UP"
+width = 2
+board_height = 0.5
+post_height = 1
+board_color = Color(0.16, 0.56, 0.6, 1)
+
+[node name="FunMirrorL" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.9659, 0, 0.2588, 0, 1, 0, -0.2588, 0, 0.9659, -3, 0, -2.4)
+script = ExtResource("9_mirror")
+fixed = true
+
+[node name="FunMirrorR" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.9659, 0, -0.2588, 0, 1, 0, 0.2588, 0, 0.9659, 3, 0, -2.4)
+script = ExtResource("9_mirror")
+fixed = true
+
+[node name="HallMirror1" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.8192, 0, 0.5736, 0, 1, 0, -0.5736, 0, 0.8192, -6.5, 0, -16.5)
+script = ExtResource("9_mirror")
+fixed = true
+
+[node name="HallMirror2" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -8.3, 0, -24)
+script = ExtResource("9_mirror")
+fixed = true
+
+[node name="HallMirror3" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, -5.5, 0, -28.5)
+script = ExtResource("9_mirror")
+fixed = true
+
+[node name="HallMirror4" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.9063, 0, -0.4226, 0, 1, 0, 0.4226, 0, 0.9063, -1.5, 0, -21.5)
+script = ExtResource("9_mirror")
+fixed = true
+
+[node name="LampFrontL" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 0, 6.5)
+script = ExtResource("19_lamp")
+light = true
+
+[node name="LampFrontR" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 0, 6.5)
+script = ExtResource("19_lamp")
+
+[node name="LampDoorL" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 0, -1.6)
+script = ExtResource("19_lamp")
+
+[node name="LampDoorR" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.8, 0, -1.6)
+script = ExtResource("19_lamp")
+light = true
+
+[node name="LightsFront" type="Node3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 2.55, 6.5)
+script = ExtResource("20_lights")
+end = Vector3(11.6, 0, 0)
+sag = 0.6
+pennants = true
+
+[node name="LightsDoor" type="Node3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 2.55, -1.6)
+script = ExtResource("20_lights")
+end = Vector3(11.6, 0, 0)
+sag = 0.5
+
+[node name="LightsFoyer" type="Node3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 4.2, -5)
+script = ExtResource("20_lights")
+end = Vector3(14, 0, 0)
+sag = 0.7
+colors = Array[Color]([Color(1, 0.8, 0.45, 1), Color(1, 0.3, 0.52, 1), Color(0.35, 0.95, 1, 1)])
+
+[node name="TentA" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -5.4, 0, 3)
+script = ExtResource("21_tent")
+radius = 1.1
+stripe_a = Color(0.16, 0.56, 0.6, 1)
+
+[node name="TentB" type="StaticBody3D" parent="Decor"]
+transform = Transform3D(0.9397, 0, -0.342, 0, 1, 0, 0.342, 0, 0.9397, 5.6, 0, 3.5)
+script = ExtResource("21_tent")
+radius = 1
+stripe_a = Color(0.19, 0.16, 0.36, 1)
+
+[node name="Motes" type="CPUParticles3D" parent="Decor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -34)
+script = ExtResource("22_motes")
+area = Vector3(18, 5, 60)
+
+[node name="Sky" type="Node3D" parent="."]
+
+[node name="BigTop" type="Node3D" parent="Sky"]
+transform = Transform3D(0.9397, 0, 0.342, 0, 1, 0, -0.342, 0, 0.9397, -26, -5, -150)
+script = ExtResource("23_bigtop")
+tent_radius = 18
+wheel_radius = 14
+
+[node name="Cloud1" type="Node3D" parent="Sky"]
+transform = Transform3D(1.4, 0, 0, 0, 1.4, 0, 0, 0, 1.4, -22, 11, -30)
+script = ExtResource("24_cloud")
+
+[node name="Cloud2" type="Node3D" parent="Sky"]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, 24, 9, -12)
+script = ExtResource("24_cloud")
+
+[node name="Cloud3" type="Node3D" parent="Sky"]
+transform = Transform3D(1.6, 0, 0, 0, 1.6, 0, 0, 0, 1.6, 20, 7, -70)
+script = ExtResource("24_cloud")
+
+[node name="Balloon" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 10, 2)
+script = ExtResource("25_balloon")
+colors = Array[Color]([Color(0.19, 0.16, 0.36, 1), Color(0.93, 0.86, 0.7, 1)])
+
+[node name="JunkCrate" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, -2.5, -10)
+script = ExtResource("26_junk")
+size = 2.2
+spin_speed = 0.05
+bob = 0.3
+
+[node name="JunkWheel" type="Node3D" parent="Sky"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13, 5, -45)
+script = ExtResource("26_junk")
+kind = 2
+size = 1.2
+spin_speed = 0.2
+bob = 0.2

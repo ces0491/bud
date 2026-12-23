@@ -128,6 +128,12 @@ var trail: Array[TrailPoint] = []
 var checkpoint := Vector3.ZERO
 ## Velocity a wind gust adds this physics tick. The gust sets it each tick.
 var wind := Vector3.ZERO
+## The partner holding this character up, ready to throw it (Raff's clamp),
+## or null. While carried it goes where the carrier holds it and does
+## nothing of its own.
+var carried_by: PlayableCharacter
+## Share of the usual speed, lowered while carrying the partner.
+var load_factor := 1.0
 
 var _yaw := PI
 var _spin := 0.0
@@ -165,6 +171,11 @@ var _step_timer := 0.0
 var _was_hovering := false
 var _puppet_jump_pressed := false
 var _action_length := 0.0
+## Eases a character that has just been lifted into the carrier's hands.
+var _carry_blend := 0.0
+## Thrown and not yet landed: no air drag, so the throw carries unless the
+## player steers.
+var _thrown := false
 
 
 func _ready() -> void:
@@ -244,7 +255,7 @@ func knock_out() -> void:
 ## celebration.
 func can_be_hit() -> bool:
 	return (player_controlled or puppet) and not frozen and _grace <= 0.0 \
-			and _shield <= 0.0 and air_hold <= 0.0 and dive_speed <= 0.0
+			and _shield <= 0.0 and air_hold <= 0.0 and dive_speed <= 0.0 and carried_by == null
 
 
 ## Throws the character back and up, away from `from`, and leaves it dazed
@@ -337,6 +348,9 @@ func celebrate() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if carried_by != null:
+		_ride_carrier(delta)
+		return
 	var move_dir := Vector3.ZERO
 	var jump_pressed := false
 	var jump_held := false
@@ -405,9 +419,9 @@ func _physics_process(delta: float) -> void:
 	# Horizontal movement.
 	var hvel := Vector3(velocity.x, 0.0, velocity.z)
 	if not diving:
-		var target := move_dir * move_speed * _speed_mult + wind
+		var target := move_dir * move_speed * _speed_mult * load_factor + wind
 		var steering := move_dir.length_squared() > 0.001
-		var accel := air_acceleration if steering else air_drag
+		var accel := air_acceleration if steering else (0.0 if _thrown else air_drag)
 		if on_floor:
 			accel = acceleration if steering else friction
 		if _stagger > 0.0:
@@ -423,6 +437,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	var now_on_floor := is_on_floor()
+	if now_on_floor or is_on_wall():
+		_thrown = false
 	if now_on_floor and dive_speed > 0.0 and air_hold <= 0.0:
 		dive_speed = 0.0
 		_on_dive_landed()
@@ -465,6 +481,74 @@ func _physics_process(delta: float) -> void:
 	_update_visual(delta, hvel.length())
 
 
+# --- Carrying ------------------------------------------------------------------
+
+## Where a character this one carries is held, in world space. Override for
+## a character that can carry.
+func carry_point() -> Vector3:
+	return global_position + Vector3.UP * 2.0
+
+
+## Whether the partner can pick this character up right now. Override to
+## refuse while busy.
+func can_be_lifted() -> bool:
+	return is_on_floor() and not anchored and not frozen and carried_by == null and _stagger <= 0.0
+
+
+## Picked up by `carrier`, who holds it until it's thrown or set down.
+func lift_by(carrier: PlayableCharacter) -> void:
+	carried_by = carrier
+	_carry_blend = 0.0
+	velocity = Vector3.ZERO
+	is_hovering = false
+	_trail_next = -1
+	_ai_wait = 0.0
+	_ai_stuck = 0.0
+	_squash = Vector3(0.8, 1.2, 0.8)
+
+
+## Let go of in mid-air at `launch_velocity`, as a throw does. It can hover
+## on the way down.
+func launch(launch_velocity: Vector3) -> void:
+	carried_by = null
+	velocity = launch_velocity
+	_boosted = true
+	_thrown = true
+	_coyote = 0.0
+	_jump_buffer = 0.0
+	_air_jumps_left = max_air_jumps
+	_hover_left = hover_duration
+	_was_on_floor = false
+	_squash = Vector3(0.75, 1.3, 0.75)
+	_spin = TAU
+
+
+## Put down at `pos`, no longer carried.
+func set_down(pos: Vector3) -> void:
+	carried_by = null
+	global_position = pos
+	velocity = Vector3.ZERO
+	_squash = Vector3(1.2, 0.8, 1.2)
+	_safe_position = pos
+	reset_physics_interpolation()
+
+
+## Held up by the carrier: no walking, gravity or AI, just following its
+## hands and turning with it.
+func _ride_carrier(delta: float) -> void:
+	_carry_blend = minf(_carry_blend + delta / 0.18, 1.0)
+	global_position = global_position.lerp(carried_by.carry_point(), _carry_blend)
+	velocity = Vector3.ZERO
+	_yaw = carried_by._yaw
+	_stagger = 0.0
+	is_hovering = false
+	_was_on_floor = false
+	wind = Vector3.ZERO
+	_update_blob_shadow()
+	_update_daze(delta)
+	_update_visual(delta, 0.0)
+
+
 func _start_jump(strength: float, air_jump: bool, move_dir: Vector3) -> void:
 	if player_controlled or puppet:
 		_record_trail(TrailPoint.Kind.AIR_JUMP if air_jump else TrailPoint.Kind.JUMP, not air_jump)
@@ -473,7 +557,7 @@ func _start_jump(strength: float, air_jump: bool, move_dir: Vector3) -> void:
 	# direction and jump together carries the jump there. A faster run keeps
 	# its speed and turns to match. An air jump can change direction.
 	if move_dir.length_squared() > 0.001:
-		var want := move_dir * move_speed * _speed_mult
+		var want := move_dir * move_speed * _speed_mult * load_factor
 		var hvel := Vector3(velocity.x, 0.0, velocity.z)
 		if hvel.length() > want.length() and not air_jump:
 			want = want.normalized() * hvel.length()

@@ -45,6 +45,17 @@ common/physics_interpolation=true
 renderer/rendering_method="mobile"
 anti_aliasing/quality/msaa_3d=2
 
+[shader_globals]
+
+lamp_glow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+beam_glow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+
 [xogot]
 
 project/editorState=[{
