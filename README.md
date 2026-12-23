@@ -124,6 +124,8 @@ fonts/                     Barlow Condensed Bold and its licence
 tools/                     Godot ignores this folder
   blender/modelkit.py      Shared shapes, skinning and export for the model scripts
   blender/raff.py, bud.py  Build each character's model in Blender
+  levels/levelgen.py       Writes level scenes from Python descriptions
+  levels/<id>.py           Write the scenes for levels 4 to 8, one script per level
 shaders/
   toon.gdshader            Banded toon lighting with rim and specular, used for almost everything; corrected
                            under Compatibility (the web build) to match Mobile
@@ -277,6 +279,25 @@ godot --headless --path . --import
 Each script holds its character's joint positions, meshes and skinning. The shapes they share are in
 `modelkit.py`, whose docstring explains the conventions. Commit the new `.glb` with the script change.
 
+## Regenerating levels 4 to 8
+
+The scenes for The Hall of Mirrors, The Ghost Train, The Big Wheel, The Rigging and The Big Top are
+written by Python scripts in `tools/levels/`, named by level id, which share the scene writer in
+`levelgen.py`. They need only Python 3's standard library (tested with Python 3.11). Edit a script,
+then run it to rewrite its scene:
+
+```
+python tools/levels/big_wheel.py
+```
+
+A change saved to one of these scenes from the Godot editor is lost the next time its script runs, so
+make layout changes in the script. Given a path, a script writes there instead, for comparing with
+the committed scene:
+
+```
+python tools/levels/big_wheel.py <folder>/big_wheel.tscn
+```
+
 ## Level building blocks (`scripts/level/`)
 
 | Script | Node type | What it does |
@@ -319,7 +340,8 @@ Characters use physics **layer 2**; the world uses **layer 1**. Gameplay areas u
 
 ## Adding a new level
 
-1. Create `scenes/levels/<name>.tscn` with a `Node3D` root containing:
+1. Create `scenes/levels/<name>.tscn`, in the editor or with a script in `tools/levels/` like those
+   for levels 4 to 8, with a `Node3D` root containing:
    - `Marker3D` nodes named **`RaffSpawn`** and **`BudSpawn`** (characters face the marker's -Z).
    - A `WorldEnvironment` and lights (copy from an existing level).
    - Platforms, gears (`gear.gd`), at least one goal (`goal_flag.gd`), lanterns (`checkpoint.gd`)
