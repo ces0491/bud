@@ -1,6 +1,6 @@
 """The Hall of Mirrors (level 4, id `mirrors`)."""
-from levelgen import (BRASS, BULB, CREAM, Col, DUSK, Finish, INDIGO, IRON, NEON_PINK, RED, Ref, Scene, TEAL, WOOD,
-                      WOOD_DARK, basics, out_path)
+from levelgen import (BRASS, CREAM, Col, DUSK, Finish, INDIGO, IRON, RED, Ref, Scene, TEAL, WOOD, WOOD_DARK, basics,
+                      out_path)
 
 OUT = out_path("mirrors")
 WALL = 4.6
@@ -159,8 +159,9 @@ for name, pos, light in [("LampFrontL", (-5.8, 0, 6.5), True), ("LampFrontR", (5
     sc.node(name, "lamp", d, pos, light=light or None)
 sc.node("LightsFront", "lights", d, (-5.8, 2.55, 6.5), end=(11.6, 0, 0), sag=0.6, pennants=True)
 sc.node("LightsDoor", "lights", d, (-5.8, 2.55, -1.6), end=(11.6, 0, 0), sag=0.5)
-sc.node("LightsFoyer", "lights", d, (-7, 4.2, -5), end=(14, 0, 0), sag=0.7,
-        colors=[BULB, NEON_PINK, Col(0.35, 0.95, 1.0)])
+# No string of lights inside the foyer. It's open to the sky and 4.6 m high,
+# so the camera passes through whatever height one hangs at, at some tilt,
+# and the wire and bulbs then fill the screen.
 sc.node("TentA", "tent", d, (-5.4, 0, 3.0), yaw=30, radius=1.1, stripe_a=TEAL)
 sc.node("TentB", "tent", d, (5.6, 0, 3.5), yaw=-20, radius=1.0, stripe_a=Col(0.19, 0.16, 0.36))
 sc.node("Motes", "motes", d, (0, 3, -34), area=(18, 5, 60))

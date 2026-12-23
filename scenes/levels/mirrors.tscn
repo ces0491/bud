@@ -717,13 +717,6 @@ script = ExtResource("20_lights")
 end = Vector3(11.6, 0, 0)
 sag = 0.5
 
-[node name="LightsFoyer" type="Node3D" parent="Decor"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 4.2, -5)
-script = ExtResource("20_lights")
-end = Vector3(14, 0, 0)
-sag = 0.7
-colors = Array[Color]([Color(1, 0.8, 0.45, 1), Color(1, 0.3, 0.52, 1), Color(0.35, 0.95, 1, 1)])
-
 [node name="TentA" type="StaticBody3D" parent="Decor"]
 transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, -5.4, 0, 3)
 script = ExtResource("21_tent")
